@@ -768,3 +768,11 @@ msgstr ""
 msgctxt "#30249"
 msgid "It stays available under Add-ons > Program add-ons."
 msgstr ""
+
+msgctxt "#30250"
+msgid "Use the add-on logo as main menu poster"
+msgstr ""
+
+msgctxt "#30251"
+msgid "For skins that show a folder's poster beside the list and otherwise fall back to a stock picture."
+msgstr ""

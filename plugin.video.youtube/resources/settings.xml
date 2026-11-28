@@ -99,6 +99,11 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="main_menu_poster" type="boolean" label="30250" help="30251">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
                 <setting id="sort_subscriptions" type="boolean" label="30015">
                     <level>0</level>
                     <default>false</default>
