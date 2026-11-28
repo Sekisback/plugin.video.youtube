@@ -68,6 +68,9 @@ PLAYER_CLIENTS = [
     },
 ]
 
+# The endpoint the TV app's like button posts to, by the likeStatus it asks for.
+RATE_ENDPOINTS = {'LIKE': 'like/like', 'DISLIKE': 'like/dislike', 'INDIFFERENT': 'like/removelike'}
+
 VISITOR_TTL = 86400 * 3
 CPN_CHARS = string.ascii_letters + string.digits + '-_'
 RETRY_STATUSES = (0, 403, 429, 500, 502, 503, 504)
@@ -232,6 +235,14 @@ class InnerTube:
                 body['params'] = params
         return self._post('next', body, TV)
 
+    def rate(self, video_id, status, params=None):
+        """Like, dislike or un-rate a video for the signed-in account, as the TV app's like button does.
+        `params` is the button's own likeParams/dislikeParams, sent along when known."""
+        body = {'target': {'videoId': video_id}}
+        if params:
+            body['params'] = params
+        return self._post(RATE_ENDPOINTS[status], body, TV)
+
     def shorts(self, params=None):
         """The Shorts feed as the TV app's Shorts button opens it: [(video_id, thumb), ...]. `params`
         is the guide entry's own, when it has one."""
@@ -274,10 +285,6 @@ class InnerTube:
         """Add a video to the signed-in account's Watch later list. True when YouTube confirms it."""
         body = {'playlistId': 'WL', 'actions': [{'action': 'ACTION_ADD_VIDEO', 'addedVideoId': video_id}]}
         return self._post('browse/edit_playlist', body, TV).get('status') == 'STATUS_SUCCEEDED'
-
-    def like(self, video_id):
-        """Give a video the signed-in account's like."""
-        self._post('like/like', {'target': {'videoId': video_id}}, TV)
 
     def player_tracking(self, video_id):
         """The TV client's player response for the signed-in account. Its streams need signature

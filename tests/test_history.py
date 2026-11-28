@@ -1,5 +1,6 @@
 import urllib.parse
 
+import pytest
 import xbmc
 import xbmcgui
 
@@ -139,7 +140,32 @@ def test_auto_like_works_without_reporting_history(monkeypatch):
     looked_up = []
     tracker, liked = watching(monkeypatch, report=False)
     tracker.stats = looked_up.append
-    history.publish('abcdefghijk', xbmc.Player.PLAYING)
+    history.publish('abcdefghijk', xbmc.Player.PLAYING, report=False)
     tracker.onAVStarted()
     tracker.onPlayBackEnded()
     assert looked_up == [] and liked == ['abcdefghijk']
+
+
+def test_auto_like_leaves_nothing_to_ask_after_playback(monkeypatch):
+    asked = []
+    tracker, liked = watching(monkeypatch)
+    tracker.stopped = asked.append
+    tracker.onPlayBackEnded()
+    assert liked == ['abcdefghijk'] and asked == []
+
+
+def test_without_auto_like_the_rating_question_still_comes(monkeypatch):
+    asked = []
+    tracker, liked = watching(monkeypatch)
+    tracker.stopped = asked.append
+    tracker.onPlayBackStopped()  # stopped early: below the like threshold
+    assert liked == [] and asked == ['abcdefghijk']
+
+
+@pytest.mark.parametrize('status, saved', [('INDIFFERENT', ['LIKE']), ('LIKE', []), ('DISLIKE', [])])
+def test_auto_like_only_rates_unrated_videos(monkeypatch, status, saved):
+    sent = []
+    monkeypatch.setattr(history.rating, 'current', lambda api, video_id: {'status': status, 'LIKE': 'p'})
+    monkeypatch.setattr(history.rating, 'save', lambda api, video_id, s, params: sent.append(s) or True)
+    history._like('abcdefghijk')
+    assert sent == saved

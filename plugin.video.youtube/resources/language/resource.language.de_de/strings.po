@@ -733,6 +733,66 @@ msgctxt "#30240"
 msgid "Play (audio only)"
 msgstr "Abspielen (nur Ton)"
 
+msgctxt "#30241"
+msgid "Rate video after watching"
+msgstr "Video nach dem Ansehen bewerten"
+
+msgctxt "#30242"
+msgid "When signed in, ask whether you like a video once it stops playing, unless you've already rated it."
+msgstr "Bei Anmeldung nach dem Ende eines Videos fragen, ob es gefällt, sofern es noch nicht bewertet ist."
+
+msgctxt "#30243"
+msgid "Rate videos in playlists"
+msgstr "Videos in Playlists bewerten"
+
+msgctxt "#30244"
+msgid "Rate this video"
+msgstr "Dieses Video bewerten"
+
+msgctxt "#30245"
+msgid "I like this"
+msgstr "Mag ich"
+
+msgctxt "#30246"
+msgid "I dislike this"
+msgstr "Mag ich nicht"
+
+msgctxt "#30247"
+msgid "Liked video"
+msgstr "Video mit „Mag ich“ bewertet"
+
+msgctxt "#30248"
+msgid "Disliked video"
+msgstr "Video mit „Mag ich nicht“ bewertet"
+
+msgctxt "#30249"
+msgid "Couldn't save your rating"
+msgstr "Bewertung konnte nicht gespeichert werden"
+
+msgctxt "#30250"
+msgid "Remove rating"
+msgstr "Bewertung entfernen"
+
+msgctxt "#30251"
+msgid "Removed rating"
+msgstr "Bewertung entfernt"
+
+msgctxt "#30252"
+msgid "Couldn't read this video's rating"
+msgstr "Bewertung dieses Videos konnte nicht gelesen werden"
+
+msgctxt "#30253"
+msgid "Rate"
+msgstr "Bewerten"
+
+msgctxt "#30254"
+msgid "Remove similar/duplicate streams"
+msgstr "Ähnliche/doppelte Streams entfernen"
+
+msgctxt "#30255"
+msgid "Offer each video quality and audio track once, in the preferred codec. Turn off to also offer the same quality or track in every other codec YouTube has."
+msgstr "Jede Videoqualität und Tonspur nur einmal anbieten, im bevorzugten Codec. Ausgeschaltet wird dieselbe Qualität oder Tonspur zusätzlich in jedem anderen Codec angeboten, den YouTube hat."
+
 msgctxt "#30900"
 msgid "Save to Watch later"
 msgstr "Zu „Später ansehen“ hinzufügen"

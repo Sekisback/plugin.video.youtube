@@ -14,6 +14,8 @@ FLAG = 'v7_migrated'
 FEATURES = 'kodion.mpd.stream.features'
 QUALITY = 'kodion.mpd.quality.selection'
 SUBTITLES = 'kodion.subtitle.languages.num'
+RATE = 'youtube.post.play.rate'
+RATE_PLAYLISTS = 'youtube.post.play.rate.playlists'
 
 AUDIO_CODECS = ('mp4a', 'opus', 'ac-3', 'ec-3')
 VIDEO_CODECS = ('avc1', 'vp9', 'av01')
@@ -29,12 +31,15 @@ V7_DEFAULTS = {
     FEATURES: 'avc1,vp9,av01,hdr,hfr,3d,vr,prefer_dub,prefer_auto_dub,vorbis,mp4a,ssa,ac-3,ec-3,dts,vtt,filter',
     QUALITY: '4',
     SUBTITLES: '0',
+    RATE: 'false',
+    RATE_PLAYLISTS: 'false',
 }
 
 # Version 8's defaults (as settings.xml has them): a setting still at its default may be set.
 DEFAULTS = {
     'audio_codecs': 'mp4a,opus,ac-3,ec-3', 'audio_surround': True, 'allow_hdr': True, 'codec': 'any',
     'max_quality': 0, 'subs_mode': 'all', 'subs_asr': True, 'subs_format': 'vtt',
+    'rate_after_playback': False, 'rate_playlists': False, 'remove_similar_streams': True,
 }
 
 
@@ -59,7 +64,8 @@ def changed_v7_settings():
 def _from_features(features):
     """Version 8 settings from version 7's Stream features list."""
     found = set(features.split(','))
-    new = {'audio_surround': 'ssa' in found, 'allow_hdr': 'hdr' in found}
+    new = {'audio_surround': 'ssa' in found, 'allow_hdr': 'hdr' in found,
+           'remove_similar_streams': 'filter' in found}
     audio = [codec for codec in AUDIO_CODECS if codec in found]
     if audio:  # none ticked would leave nothing but the AAC fallback; keep all instead
         new['audio_codecs'] = ','.join(audio)
@@ -95,6 +101,10 @@ def convert(old):
         new.update(_from_quality(old[QUALITY]))
     if SUBTITLES in old:
         new.update(_from_subtitles(old[SUBTITLES]))
+    if RATE in old:
+        new['rate_after_playback'] = old[RATE] == 'true'
+    if RATE_PLAYLISTS in old:
+        new['rate_playlists'] = old[RATE_PLAYLISTS] == 'true'
     return new
 
 

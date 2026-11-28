@@ -13,7 +13,7 @@ import urllib.parse
 import xbmc
 import xbmcgui
 
-from . import auth, http, innertube, kodi
+from . import auth, http, innertube, kodi, rating
 
 PROPERTY = 'youtube.tracking'
 INTERVAL = 30
@@ -101,9 +101,11 @@ def _send(url, ua):
     thread.start()
 
 
-def publish(video_id, path, live=False):
-    """From the plugin: tell the service which video it is about to play."""
-    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'video_id': video_id, 'path': path, 'live': live}))
+def publish(video_id, path, report=True, live=False):
+    """From the plugin: tell the service which video it is about to play, and whether to report it to
+    history (the service also follows it to ask for a rating, or like it, once it stops)."""
+    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'video_id': video_id, 'path': path,
+                                                            'report': report, 'live': live}))
 
 
 def _account_stats(video_id):
@@ -112,23 +114,25 @@ def _account_stats(video_id):
 
 
 def _like(video_id):
-    try:
-        innertube.InnerTube(priority=http.BACKGROUND).like(video_id)
-    except (innertube.InnerTubeError, http.HTTPError) as exc:
-        kodi.log('could not like %s: %s' % (video_id, exc))
+    """Like a video that has no rating yet; one already liked or disliked keeps its rating."""
+    api = innertube.InnerTube(priority=http.BACKGROUND)
+    state = rating.current(api, video_id)
+    if not state or state['status'] != 'INDIFFERENT':
         return
-    kodi.log('liked %s' % video_id)
+    if rating.save(api, video_id, 'LIKE', state.get('LIKE')):
+        kodi.log('liked %s' % video_id)
 
 
 class Tracker(xbmc.Player):
     """Lives in the service; watches Kodi's player for videos the plugin started."""
 
-    def __init__(self, stats=None, like=None):
+    def __init__(self, stats=None, stopped=None, like=None):
         xbmc.Player.__init__(self)
         self.session = None
         self.paused = False
         self.playing = None  # the claimed playback, so a late answer for an old one is dropped
         self.stats = stats or _account_stats
+        self.stopped = stopped  # stopped(video_id) once a claimed video stops (see rating.after_playback)
         self.like = like or _like
         self.liked = None  # the video last liked, so it's liked once
         self.progress = 0.0  # share of the claimed video last seen played, for a like when it stops
@@ -156,12 +160,13 @@ class Tracker(xbmc.Player):
             return None
 
     def onAVStarted(self):  # noqa: N802 (Kodi API)
-        self.finish()
+        # Moving on to the next video of a playlist may not end the last one first.
+        self._end_claimed()
         self.paused = False
         self.progress = 0.0
         claimed = self._claim()
         self.playing = claimed
-        if claimed and kodi.setting_bool('report_history'):
+        if claimed and claimed.get('report', True):
             thread = threading.Thread(target=self._begin, args=(claimed, self._time() or 0.0),
                                       name='youtube-history')
             thread.daemon = True
@@ -193,15 +198,22 @@ class Tracker(xbmc.Player):
         self.paused = False
 
     def onPlayBackStopped(self):  # noqa: N802
-        self._maybe_like()
-        self.finish()
+        self._end_claimed()
 
     def onPlayBackEnded(self):  # noqa: N802
-        self._maybe_like(ended=True)
-        self.finish()
+        self._end_claimed(ended=True)
 
     def onPlayBackError(self):  # noqa: N802
         self.finish()
+
+    def _end_claimed(self, ended=False):
+        """Close the report of the video that was playing, like it when that's due, and otherwise tell the
+        listener it stopped (an automatic like is its rating, so there's nothing left to ask)."""
+        claimed = self.playing
+        self._maybe_like(ended)
+        self.finish()
+        if claimed and self.stopped and claimed['video_id'] != self.liked:
+            self.stopped(claimed['video_id'])
 
     def tick(self):
         if self.session and not self.paused and self.isPlaying():

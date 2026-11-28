@@ -28,6 +28,7 @@ from . import (
     parser,
     playback,
     qr,
+    rating,
     relay,
     sponsorblock,
 )
@@ -236,7 +237,8 @@ def _folder_menu(item):
     menu = []
     if item['kind'] == 'channel' or browse_id.startswith('UC'):
         menu.append((kodi.string(30106), 'RunPlugin(%s)' % url_for(
-            'pin', id=browse_id or item.get('id'), title=item['title'], thumb=item.get('thumb'))))
+            'pin', id=browse_id or item.get('id'), params=target.get('params'), title=item['title'],
+            thumb=item.get('thumb'))))
     if item['kind'] == 'playlist':
         playlist_id = browse_id[2:] if browse_id.startswith('VL') else (target.get('playlist_id') or item.get('id'))
         menu.append((kodi.string(30126), 'RunPlugin(%s)' % url_for('play_playlist', list=playlist_id)))
@@ -435,9 +437,9 @@ def _sort_methods(items, dated):
     return methods
 
 
-def _video_menu(item, video_id, channel_id):
+def _video_menu(item, video_id, channel_id, signed_in=False):
     """A video's context menu: play at a chosen quality or audio only, its channel, related videos, Watch
-    later, details and chapters."""
+    later, details, chapters, and rating it when signed in."""
     menu = []
     if not item.get('upcoming'):
         menu.append((kodi.string(30184), 'PlayMedia(%s)' % url_for('play', v=video_id, choose=1)))
@@ -452,6 +454,8 @@ def _video_menu(item, video_id, channel_id):
     menu.append((kodi.string(30105), 'RunPlugin(%s)' % url_for('details', v=video_id)))
     if not item['live'] and not item['short']:
         menu.append((kodi.string(30139), 'RunPlugin(%s)' % url_for('chapters', v=video_id)))
+    if signed_in and not item.get('upcoming'):
+        menu.append((kodi.string(30253), 'RunPlugin(%s)' % url_for('rate', v=video_id)))
     return menu
 
 
@@ -492,6 +496,7 @@ ROUTES = {
     'details': 'details',
     'chapters': 'chapters',
     'watch_later_add': 'watch_later_add',
+    'rate': 'rate',
     'pin': 'pin',
     'unpin': 'unpin',
     'accounts': 'accounts_menu',
@@ -518,6 +523,7 @@ class Plugin(pages.Pages):
         self.fanart = ''  # a channel page's banner, for everything listed on it
         self.dated = False  # a listed video's upload date is known, so sorting by date means something
         self.descriptions = descriptions.Descriptions()
+        self.signed_in = None  # read when first needed (see _signed_in)
 
     def dispatch(self):
         name = ROUTES.get(self.route)
@@ -529,7 +535,7 @@ class Plugin(pages.Pages):
         # dropping the query string, e.g. plugin://.../browse/. Show the main menu instead of failing.
         required = {'browse': 'id', 'shelf': 'src', 'page': 'ctoken', 'related': 'v', 'play': 'v',
                     'play_playlist': 'list', 'pin': 'id', 'unpin': 'id',
-                    'chapters': 'v', 'watch_later_add': 'v', 'maintenance': 'what'}
+                    'chapters': 'v', 'watch_later_add': 'v', 'rate': 'v', 'maintenance': 'what'}
         if self.route in required and not self.params.get(required[self.route]):
             kodi.log('route %s without %s, showing main menu' % (self.route, required[self.route]))
             handler = self.root
@@ -615,12 +621,11 @@ class Plugin(pages.Pages):
         thumb = entry.get('thumb') or icons.menu_entry(entry, default)
         relay.set_art(li, _main_menu_art(thumb))
         menu = []
-        if target['type'] == 'browse' and (target.get('browse_id') or '').startswith('UC'):
-            if entry.get('pinned'):
-                menu.append((kodi.string(30107), 'RunPlugin(%s)' % url_for('unpin', id=entry['id'])))
-            else:
-                menu.append((kodi.string(30106), 'RunPlugin(%s)' % url_for(
-                    'pin', id=entry['id'], title=entry['title'], thumb=entry.get('thumb'))))
+        if entry.get('pinned'):
+            menu.append((kodi.string(30107), 'RunPlugin(%s)' % url_for('unpin', id=entry['id'])))
+        elif target['type'] == 'browse' and (target.get('browse_id') or '').startswith('UC'):
+            menu.append((kodi.string(30106), 'RunPlugin(%s)' % url_for(
+                'pin', id=entry['id'], title=entry['title'], thumb=entry.get('thumb'))))
         menu.append((kodi.string(30011), 'RunPlugin(%s)' % url_for('menu/customise')))
         li.addContextMenuItems(menu)
         # Shorts starts playback rather than listing anything: as a folder its failed listing made Kodi
@@ -981,7 +986,7 @@ class Plugin(pages.Pages):
                    'fanart': self._channel_fanart(channel_id) or item['thumb'], 'landscape': item['thumb']})
         li.setProperty('IsPlayable', 'true')
         li.setProperty('youtube.video_id', video_id)
-        li.addContextMenuItems(_video_menu(item, video_id, channel_id))
+        li.addContextMenuItems(_video_menu(item, video_id, channel_id, self._signed_in()))
         self._add(url_for('play', v=video_id), li, False)
 
     def _add_folder_item(self, item):
@@ -1058,8 +1063,9 @@ class Plugin(pages.Pages):
         if self.params.get('t'):  # start part way in (a chapter, or a start time in the path)
             li.setProperty('StartOffset', self.params['t'])
             playback.request(video_id, self.params['t'])
-        if self.api.signed_in() and (kodi.setting_bool('report_history') or kodi.setting_bool('auto_like')):
-            history.publish(video_id, path, live)
+        report = kodi.setting_bool('report_history')
+        if self.api.signed_in() and (report or rating.enabled() or kodi.setting_bool('auto_like')):
+            history.publish(video_id, path, report=report, live=live)
         xbmcplugin.setResolvedUrl(self.handle, True, li)
 
     def _fail_resolve(self, message):
@@ -1081,7 +1087,8 @@ class Plugin(pages.Pages):
         """(path, mime) of a manifest with only the audio, else what _stream_source would play."""
         manifest = mpd.build_audio(resp, audio_pref=kodi.setting('audio_track') or 'original', ui_lang=self.api.hl,
                                    audio_codecs=_audio_codecs(), audio_codec=kodi.setting('audio_codec') or 'any',
-                                   surround=kodi.setting_bool('audio_surround'))
+                                   surround=kodi.setting_bool('audio_surround'),
+                                   remove_similar=kodi.setting_bool('remove_similar_streams'))
         path = self._write_manifest(video_id, manifest) if manifest else None
         if path:
             return path, DASH_MIME
@@ -1154,7 +1161,8 @@ class Plugin(pages.Pages):
                              audio_pref=kodi.setting('audio_track') or 'original', ui_lang=self.api.hl,
                              subtitles=subs, quality=quality, rate=_rate_kind(resp, ua) if port else None,
                              audio_codecs=_audio_codecs(), audio_codec=kodi.setting('audio_codec') or 'any',
-                             surround=kodi.setting_bool('audio_surround'))
+                             surround=kodi.setting_bool('audio_surround'),
+                             remove_similar=kodi.setting_bool('remove_similar_streams'))
         if not manifest:
             return None
         return self._write_manifest(video_id, manifest)
@@ -1228,6 +1236,16 @@ class Plugin(pages.Pages):
         thumb = 'https://i.ytimg.com/vi/%s/maxresdefault.jpg' % info['video_id'] if info['video_id'] else info['thumb']
         relay.set_art(li, {'thumb': info['thumb'] or thumb, 'icon': info['thumb'] or thumb,
                    'fanart': self._channel_fanart(info.get('channel_id')) or thumb})
+
+    def _signed_in(self):
+        """Whether an account is signed in, read once per listing (it decides each video's Rate item)."""
+        if self.signed_in is None:
+            self.signed_in = self.api.signed_in()
+        return self.signed_in
+
+    def rate(self):
+        """Rate in a video's context menu."""
+        rating.from_menu(self.params['v'], self.api)
 
     def chapters(self):
         """Pick a chapter: seek to it when this video is playing, otherwise start the video there."""
@@ -1322,8 +1340,12 @@ class Plugin(pages.Pages):
         state = self._state()
         menu = state.setdefault('menu', {})
         pinned = [p for p in menu.get('pinned', []) if p['id'] != self.params['id']]
-        pinned.append({'id': self.params['id'], 'title': self.params.get('title', ''),
-                       'thumb': self.params.get('thumb', '')})
+        pin = {'id': self.params['id'], 'title': self.params.get('title', ''), 'thumb': self.params.get('thumb', '')}
+        if self.params.get('params'):
+            # Library's Featured tiles share a browse id with other pages; their params pick the page
+            # (Watch later is FEmy_youtube with params cAc=).
+            pin['params'] = self.params['params']
+        pinned.append(pin)
         menu['pinned'] = pinned
         self._save_state(state)
         self._notify(kodi.string(30119))
