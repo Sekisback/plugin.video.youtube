@@ -428,8 +428,8 @@ def _sort_methods(items, dated):
 
 
 def _video_menu(item, video_id, channel_id):
-    """A video's context menu: play at a chosen quality or audio only, its channel, related videos, details
-    and chapters."""
+    """A video's context menu: play at a chosen quality or audio only, its channel, related videos, Watch
+    later, details and chapters."""
     menu = []
     if not item.get('upcoming'):
         menu.append((kodi.string(30184), 'PlayMedia(%s)' % url_for('play', v=video_id, choose=1)))
@@ -439,6 +439,8 @@ def _video_menu(item, video_id, channel_id):
         menu.append((kodi.string(30103), 'Container.Update(%s)' % url_for(
             'browse', id=channel_id, title=item['channel'])))
     menu.append((kodi.string(30104), 'Container.Update(%s)' % url_for('related', v=video_id)))
+    if not item['live']:
+        menu.append((kodi.string(30241), 'RunPlugin(%s)' % url_for('watch_later_add', v=video_id)))
     menu.append((kodi.string(30105), 'RunPlugin(%s)' % url_for('details', v=video_id)))
     if not item['live'] and not item['short']:
         menu.append((kodi.string(30139), 'RunPlugin(%s)' % url_for('chapters', v=video_id)))
@@ -472,6 +474,7 @@ ROUTES = {
     'shorts': 'shorts',
     'details': 'details',
     'chapters': 'chapters',
+    'watch_later_add': 'watch_later_add',
     'pin': 'pin',
     'unpin': 'unpin',
     'accounts': 'accounts_menu',
@@ -509,7 +512,7 @@ class Plugin(pages.Pages):
         # dropping the query string, e.g. plugin://.../browse/. Show the main menu instead of failing.
         required = {'browse': 'id', 'shelf': 'src', 'page': 'ctoken', 'related': 'v', 'play': 'v',
                     'play_playlist': 'list', 'pin': 'id', 'unpin': 'id',
-                    'chapters': 'v', 'maintenance': 'what'}
+                    'chapters': 'v', 'watch_later_add': 'v', 'maintenance': 'what'}
         if self.route in required and not self.params.get(required[self.route]):
             kodi.log('route %s without %s, showing main menu' % (self.route, required[self.route]))
             handler = self.root
@@ -1230,6 +1233,17 @@ class Plugin(pages.Pages):
             li.setProperty('IsPlayable', 'true')
             li.setProperty('StartOffset', '%.3f' % start)
             player.play(url_for('play', v=video_id, t='%.3f' % start), li)
+
+    def watch_later_add(self):
+        """Save a video to the account's Watch later list, then drop the cached pages so the list shows it."""
+        if not self.api.signed_in():
+            self._notify(kodi.string(30243), error=True)
+            return
+        if not self.api.add_to_watch_later(self.params['v']):
+            self._notify(kodi.string(30244), error=True)
+            return
+        maintenance.clear_cache()
+        self._notify(kodi.string(30242))
 
     def details(self):
         if self.params.get('header'):

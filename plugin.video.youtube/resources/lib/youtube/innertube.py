@@ -270,6 +270,11 @@ class InnerTube:
         _, name, handle = names[0]
         return '%s (%s)' % (name, handle) if handle and handle != name else name
 
+    def add_to_watch_later(self, video_id):
+        """Add a video to the signed-in account's Watch later list. True when YouTube confirms it."""
+        body = {'playlistId': 'WL', 'actions': [{'action': 'ACTION_ADD_VIDEO', 'addedVideoId': video_id}]}
+        return self._post('browse/edit_playlist', body, TV).get('status') == 'STATUS_SUCCEEDED'
+
     def player_tracking(self, video_id):
         """The TV client's player response for the signed-in account. Its streams need signature
         solving and go unused, but its stats URLs are the ones YouTube counts towards history."""

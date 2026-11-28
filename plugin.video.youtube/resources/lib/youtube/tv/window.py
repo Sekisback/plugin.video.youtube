@@ -464,6 +464,9 @@ class TVWindow(xbmcgui.WindowXML):
                             lambda: xbmc.executebuiltin('RunPlugin(%s)' % router.url_for('details', v=video_id))))
             choices.append((kodi.string(30104), lambda: self._push(
                 model.Screen({'ep': 'next', 'v': video_id}, item['title'], self._load_page, self._keep()))))
+            if not item['live']:
+                choices.append((kodi.string(30241), lambda: xbmc.executebuiltin(
+                    'RunPlugin(%s)' % router.url_for('watch_later_add', v=video_id))))
             if not item['live'] and not item['short']:
                 choices.append((kodi.string(30139),
                                 lambda: xbmc.executebuiltin('RunPlugin(%s)' % router.url_for('chapters', v=video_id))))
