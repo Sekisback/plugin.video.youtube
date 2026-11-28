@@ -46,12 +46,12 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="auto_like" type="boolean" label="30245" help="30246">
+                <setting id="auto_like" type="boolean" label="30904" help="30905">
                     <level>0</level>
                     <default>false</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="auto_like_percent" type="integer" label="30247" parent="auto_like">
+                <setting id="auto_like_percent" type="integer" label="30906" parent="auto_like">
                     <level>0</level>
                     <default>90</default>
                     <constraints>
@@ -94,17 +94,17 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="library_sections" type="boolean" label="30252" help="30253">
+                <setting id="library_sections" type="boolean" label="30911" help="30912">
                     <level>0</level>
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="show_tv_interface" type="boolean" label="30248" help="30249">
+                <setting id="show_tv_interface" type="boolean" label="30907" help="30908">
                     <level>0</level>
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="main_menu_poster" type="boolean" label="30250" help="30251">
+                <setting id="main_menu_poster" type="boolean" label="30909" help="30910">
                     <level>0</level>
                     <default>false</default>
                     <control type="toggle"/>

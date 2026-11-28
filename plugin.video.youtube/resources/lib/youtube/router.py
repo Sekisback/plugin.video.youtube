@@ -448,7 +448,7 @@ def _video_menu(item, video_id, channel_id):
             'browse', id=channel_id, title=item['channel'])))
     menu.append((kodi.string(30104), 'Container.Update(%s)' % url_for('related', v=video_id)))
     if not item['live']:
-        menu.append((kodi.string(30241), 'RunPlugin(%s)' % url_for('watch_later_add', v=video_id)))
+        menu.append((kodi.string(30900), 'RunPlugin(%s)' % url_for('watch_later_add', v=video_id)))
     menu.append((kodi.string(30105), 'RunPlugin(%s)' % url_for('details', v=video_id)))
     if not item['live'] and not item['short']:
         menu.append((kodi.string(30139), 'RunPlugin(%s)' % url_for('chapters', v=video_id)))
@@ -1261,13 +1261,13 @@ class Plugin(pages.Pages):
     def watch_later_add(self):
         """Save a video to the account's Watch later list, then drop the cached pages so the list shows it."""
         if not self.api.signed_in():
-            self._notify(kodi.string(30243), error=True)
+            self._notify(kodi.string(30902), error=True)
             return
         if not self.api.add_to_watch_later(self.params['v']):
-            self._notify(kodi.string(30244), error=True)
+            self._notify(kodi.string(30903), error=True)
             return
         maintenance.clear_cache()
-        self._notify(kodi.string(30242))
+        self._notify(kodi.string(30901))
 
     def details(self):
         if self.params.get('header'):

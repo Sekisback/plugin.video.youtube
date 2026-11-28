@@ -733,54 +733,54 @@ msgctxt "#30240"
 msgid "Play (audio only)"
 msgstr "Abspielen (nur Ton)"
 
-msgctxt "#30241"
+msgctxt "#30900"
 msgid "Save to Watch later"
 msgstr "Zu „Später ansehen“ hinzufügen"
 
-msgctxt "#30242"
+msgctxt "#30901"
 msgid "Saved to Watch later"
 msgstr "Zu „Später ansehen“ hinzugefügt"
 
-msgctxt "#30243"
+msgctxt "#30902"
 msgid "Sign in to use Watch later"
 msgstr "Für „Später ansehen“ bitte anmelden"
 
-msgctxt "#30244"
+msgctxt "#30903"
 msgid "Couldn't save to Watch later"
 msgstr "Hinzufügen zu „Später ansehen“ fehlgeschlagen"
 
-msgctxt "#30245"
+msgctxt "#30904"
 msgid "Like videos automatically"
 msgstr "Videos automatisch mit „Mag ich“ bewerten"
 
-msgctxt "#30246"
+msgctxt "#30905"
 msgid "When signed in, like a video once the share set below has played or it plays to the end. Not for live streams."
 msgstr "Bei Anmeldung bekommt ein Video ein „Mag ich“, sobald der unten eingestellte Anteil gelaufen ist oder es bis zum Ende läuft. Nicht bei Livestreams."
 
-msgctxt "#30247"
+msgctxt "#30906"
 msgid "Like from (% played)"
 msgstr "„Mag ich“ ab (% gesehen)"
 
-msgctxt "#30248"
+msgctxt "#30907"
 msgid "Show TV interface in the main menu"
 msgstr "TV-Oberfläche im Hauptmenü anzeigen"
 
-msgctxt "#30249"
+msgctxt "#30908"
 msgid "It stays available under Add-ons > Program add-ons."
 msgstr "Sie bleibt unter Add-ons > Programm-Add-ons erreichbar."
 
-msgctxt "#30250"
+msgctxt "#30909"
 msgid "Use the add-on logo as main menu poster"
 msgstr "Add-on-Logo als Poster im Hauptmenü verwenden"
 
-msgctxt "#30251"
+msgctxt "#30910"
 msgid "For skins that show a folder's poster beside the list and otherwise fall back to a stock picture."
 msgstr "Für Skins, die neben der Liste das Poster eines Ordners zeigen und sonst ein Standardbild verwenden."
 
-msgctxt "#30252"
+msgctxt "#30911"
 msgid "Show YouTube's sections in the Library"
 msgstr "YouTube-Bereiche in der Mediathek anzeigen"
 
-msgctxt "#30253"
+msgctxt "#30912"
 msgid "Music, Movies & TV, Podcasts and Your videos. History, Watch later, Playlists and Liked videos stay."
 msgstr "Musik, Filme & Serien, Podcasts und Meine Videos. Verlauf, Später ansehen, Playlists und Videos, die ich mag bleiben."

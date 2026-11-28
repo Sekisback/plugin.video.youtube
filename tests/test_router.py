@@ -804,7 +804,7 @@ def test_play_audio_only_of_a_live_stream_plays_it_as_usual(monkeypatch):
 
 def test_video_menu_offers_watch_later_except_for_live():
     menu = router._video_menu({'live': False, 'short': False, 'channel': 'C'}, 'abcdefghijk', None)
-    assert ('str30241', 'RunPlugin(plugin://plugin.video.youtube/watch_later_add?v=abcdefghijk)') in menu
+    assert ('str30900', 'RunPlugin(plugin://plugin.video.youtube/watch_later_add?v=abcdefghijk)') in menu
     live = router._video_menu({'live': True, 'short': False, 'channel': 'C'}, 'abcdefghijk', None)
     assert all('watch_later_add' not in action for _, action in live)
 
@@ -829,14 +829,14 @@ def test_watch_later_add_saves_and_clears_the_page_cache(monkeypatch):
     plugin.api = WatchLaterApi()
     plugin.dispatch()
     assert plugin.api.added == ['abcdefghijk'] and cleared == [True]
-    assert 'str30242' in str(xbmcgui.NOTIFICATIONS)
+    assert 'str30901' in str(xbmcgui.NOTIFICATIONS)
 
 
 def test_watch_later_add_needs_a_signed_in_account(monkeypatch):
     plugin = run('watch_later_add', '?v=abcdefghijk')
     plugin.api = WatchLaterApi(signed_in=False)
     plugin.dispatch()
-    assert plugin.api.added == [] and 'str30243' in str(xbmcgui.NOTIFICATIONS)
+    assert plugin.api.added == [] and 'str30902' in str(xbmcgui.NOTIFICATIONS)
 
 
 def test_watch_later_add_reports_a_refusal(monkeypatch):
@@ -846,7 +846,7 @@ def test_watch_later_add_reports_a_refusal(monkeypatch):
     plugin = run('watch_later_add', '?v=abcdefghijk')
     plugin.api = WatchLaterApi(result=False)
     plugin.dispatch()
-    assert cleared == [] and 'str30244' in str(xbmcgui.NOTIFICATIONS)
+    assert cleared == [] and 'str30903' in str(xbmcgui.NOTIFICATIONS)
 
 
 def test_watch_later_add_without_a_video_shows_the_main_menu(monkeypatch):
