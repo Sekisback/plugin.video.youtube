@@ -215,6 +215,14 @@ def _folder_url(item):
     return None
 
 
+def _is_section_row(shelf):
+    """An untitled row that only leads to YouTube's own pages, like the Library's first row (History,
+    Music, Podcasts, ...)."""
+    return not shelf['title'] and bool(shelf['items']) and all(
+        (i['target'] or {}).get('type') == 'browse' and (i['target'].get('browse_id') or '').startswith('FE')
+        for i in shelf['items'])
+
+
 def _folder_plot(item):
     lines = list(item['plot_lines'])
     if item['badges']:
@@ -809,8 +817,13 @@ class Plugin(pages.Pages):
                                             pages.paged_token(shelves, page))
             rendered = self._render_items(items, browse_id=browse_id)
         else:
+            titles = {s['title'] for s in shelves if s['title']}
             for index, shelf in enumerate(shelves):
-                self._add_shelf_folder(desc, index, shelf)
+                if _is_section_row(shelf):
+                    # Listed as they are; a folder for them would only be named Featured.
+                    self._render_items([i for i in shelf['items'] if i['title'] not in titles], browse_id)
+                else:
+                    self._add_shelf_folder(desc, index, shelf)
             # Rows as folders: the continuation brings more rows, not more items.
             token = page['continuation'] and self._more_rows(desc['ep'], page['continuation'],
                                                              {s['title'] for s in shelves})
