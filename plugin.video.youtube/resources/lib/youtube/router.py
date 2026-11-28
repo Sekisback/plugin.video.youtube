@@ -1031,8 +1031,8 @@ class Plugin(pages.Pages):
         if self.params.get('t'):  # start part way in (a chapter, or a start time in the path)
             li.setProperty('StartOffset', self.params['t'])
             playback.request(video_id, self.params['t'])
-        if self.api.signed_in() and kodi.setting_bool('report_history'):
-            history.publish(video_id, path)
+        if self.api.signed_in() and (kodi.setting_bool('report_history') or kodi.setting_bool('auto_like')):
+            history.publish(video_id, path, live)
         xbmcplugin.setResolvedUrl(self.handle, True, li)
 
     def _fail_resolve(self, message):

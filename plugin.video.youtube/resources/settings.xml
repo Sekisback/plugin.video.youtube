@@ -46,6 +46,26 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="auto_like" type="boolean" label="30245" help="30246">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="auto_like_percent" type="integer" label="30247" parent="auto_like">
+                    <level>0</level>
+                    <default>90</default>
+                    <constraints>
+                        <minimum>50</minimum>
+                        <step>5</step>
+                        <maximum>100</maximum>
+                    </constraints>
+                    <dependencies>
+                        <dependency type="enable" setting="auto_like">true</dependency>
+                    </dependencies>
+                    <control type="slider" format="percentage">
+                        <popup>false</popup>
+                    </control>
+                </setting>
             </group>
         </category>
         <category id="menu" label="30010">

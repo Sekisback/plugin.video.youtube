@@ -732,3 +732,15 @@ msgstr ""
 msgctxt "#30240"
 msgid "Play (audio only)"
 msgstr ""
+
+msgctxt "#30245"
+msgid "Like videos automatically"
+msgstr ""
+
+msgctxt "#30246"
+msgid "When signed in, like a video once the share set below has played or it plays to the end. Not for live streams."
+msgstr ""
+
+msgctxt "#30247"
+msgid "Like from (% played)"
+msgstr ""

@@ -56,6 +56,7 @@ class PlayList:
 class Player:
     PLAYING = ''  # file the stub reports as playing
     TIME = 0.0
+    TOTAL = 0.0  # length the stub reports for what's playing
     SEEKS = []
     PLAYED = []
     START_POSITIONS = []
@@ -75,6 +76,9 @@ class Player:
 
     def getTime(self):  # noqa: N802
         return Player.TIME
+
+    def getTotalTime(self):  # noqa: N802
+        return Player.TOTAL
 
     def seekTime(self, seconds):  # noqa: N802
         Player.SEEKS.append(seconds)

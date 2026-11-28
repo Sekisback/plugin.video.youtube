@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from resources.lib.youtube import http, innertube
@@ -133,3 +135,14 @@ def test_other_unplayable_reasons_are_not_bot_checks(api, monkeypatch):
         api.player('abcdefghijk')
     assert not err.value.bot_check
     assert set(hosts) == {'https://www.youtube.com'}
+
+
+def test_like_sends_the_video_to_like_like(api, monkeypatch):
+    sent = []
+
+    def request_json(url, data=None, headers=None, **kwargs):
+        sent.append((url.split('/v1/')[1].split('?')[0], json.loads(data)['target']))
+        return {}
+    monkeypatch.setattr(http, 'request_json', request_json)
+    api.like('abcdefghijk')
+    assert sent == [('like/like', {'videoId': 'abcdefghijk'})]

@@ -270,6 +270,10 @@ class InnerTube:
         _, name, handle = names[0]
         return '%s (%s)' % (name, handle) if handle and handle != name else name
 
+    def like(self, video_id):
+        """Give a video the signed-in account's like."""
+        self._post('like/like', {'target': {'videoId': video_id}}, TV)
+
     def player_tracking(self, video_id):
         """The TV client's player response for the signed-in account. Its streams need signature
         solving and go unused, but its stats URLs are the ones YouTube counts towards history."""

@@ -3,7 +3,8 @@
 """Report playback to YouTube so watched videos land in the signed-in account's history and keep
 their progress. The streams come from anonymous player requests, whose stats URLs YouTube doesn't
 tie to the account, so the service asks the TV client's player for the account's own stats URLs
-and pings them while the video plays."""
+and pings them while the video plays. With auto_like on, the service also likes a video once enough of
+it has played."""
 import json
 import threading
 import time
@@ -100,9 +101,9 @@ def _send(url, ua):
     thread.start()
 
 
-def publish(video_id, path):
+def publish(video_id, path, live=False):
     """From the plugin: tell the service which video it is about to play."""
-    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'video_id': video_id, 'path': path}))
+    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'video_id': video_id, 'path': path, 'live': live}))
 
 
 def _account_stats(video_id):
@@ -110,15 +111,27 @@ def _account_stats(video_id):
     return tracking_info(resp, innertube.TV['ua'])
 
 
+def _like(video_id):
+    try:
+        innertube.InnerTube(priority=http.BACKGROUND).like(video_id)
+    except (innertube.InnerTubeError, http.HTTPError) as exc:
+        kodi.log('could not like %s: %s' % (video_id, exc))
+        return
+    kodi.log('liked %s' % video_id)
+
+
 class Tracker(xbmc.Player):
     """Lives in the service; watches Kodi's player for videos the plugin started."""
 
-    def __init__(self, stats=None):
+    def __init__(self, stats=None, like=None):
         xbmc.Player.__init__(self)
         self.session = None
         self.paused = False
         self.playing = None  # the claimed playback, so a late answer for an old one is dropped
         self.stats = stats or _account_stats
+        self.like = like or _like
+        self.liked = None  # the video last liked, so it's liked once
+        self.progress = 0.0  # share of the claimed video last seen played, for a like when it stops
 
     def _claim(self):
         window = xbmcgui.Window(10000)
@@ -145,9 +158,10 @@ class Tracker(xbmc.Player):
     def onAVStarted(self):  # noqa: N802 (Kodi API)
         self.finish()
         self.paused = False
+        self.progress = 0.0
         claimed = self._claim()
         self.playing = claimed
-        if claimed:
+        if claimed and kodi.setting_bool('report_history'):
             thread = threading.Thread(target=self._begin, args=(claimed, self._time() or 0.0),
                                       name='youtube-history')
             thread.daemon = True
@@ -179,9 +193,11 @@ class Tracker(xbmc.Player):
         self.paused = False
 
     def onPlayBackStopped(self):  # noqa: N802
+        self._maybe_like()
         self.finish()
 
     def onPlayBackEnded(self):  # noqa: N802
+        self._maybe_like(ended=True)
         self.finish()
 
     def onPlayBackError(self):  # noqa: N802
@@ -190,6 +206,27 @@ class Tracker(xbmc.Player):
     def tick(self):
         if self.session and not self.paused and self.isPlaying():
             self.session.update(self._time())
+        if self.playing:
+            try:
+                total = self.getTotalTime()
+                if total > 0:
+                    self.progress = self.getTime() / total
+            except RuntimeError:
+                pass
+            self._maybe_like()
+
+    def _maybe_like(self, ended=False):
+        """Like the claimed video once auto_like_percent of it has played, or it played to the end."""
+        claimed = self.playing
+        if (not claimed or claimed.get('live') or claimed['video_id'] == self.liked
+                or not kodi.setting_bool('auto_like')):
+            return
+        if not ended and self.progress * 100 < kodi.setting_int('auto_like_percent'):
+            return
+        self.liked = claimed['video_id']
+        thread = threading.Thread(target=self.like, args=(claimed['video_id'],), name='youtube-like')
+        thread.daemon = True
+        thread.start()
 
     def finish(self):
         self.playing = None
