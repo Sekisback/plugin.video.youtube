@@ -318,6 +318,17 @@ def test_accounts_entry_can_be_hidden(monkeypatch):
     assert router.url_for('tv') in urls
 
 
+def test_main_menu_poster_setting_gives_every_entry_the_logo(monkeypatch):
+    from resources.lib.youtube import icons
+    monkeypatch.setattr(router.Plugin, 'guide', lambda self: guide_entries())
+    run('').dispatch()
+    assert all('poster' not in li.art for _, li, _ in xbmcplugin.ITEMS)
+    xbmcplugin.reset()
+    xbmcaddon.SETTINGS['main_menu_poster'] = True
+    run('').dispatch()
+    assert xbmcplugin.ITEMS and all(li.art['poster'] == icons.media('icon.png') for _, li, _ in xbmcplugin.ITEMS)
+
+
 def test_tv_interface_from_a_shortcut_replaces_the_videos_window_with_home(monkeypatch):
     """A home menu shortcut opens the entry as a folder in the Videos window, which would otherwise stay
     behind the TV interface and show again when it closes."""

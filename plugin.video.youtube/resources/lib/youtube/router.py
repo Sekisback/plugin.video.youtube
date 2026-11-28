@@ -445,6 +445,15 @@ def _video_menu(item, video_id, channel_id):
     return menu
 
 
+def _main_menu_art(image):
+    """Art for a main menu entry. With main_menu_poster on, the add-on's logo is the poster too: skins such
+    as Aeon Tajo show a folder's poster beside the list and fall back to a stock picture without one."""
+    art = {'icon': image, 'thumb': image}
+    if kodi.setting_bool('main_menu_poster'):
+        art['poster'] = icons.media('icon.png')
+    return art
+
+
 def _device_code_message(code):
     """Where to go and what code to enter, for the sign-in dialog."""
     url = code.get('verification_url') or 'youtube.com/activate'
@@ -551,7 +560,7 @@ class Plugin(pages.Pages):
             for entry in channels:
                 self._add_menu_entry(entry)
         li = xbmcgui.ListItem(kodi.string(30167), offscreen=True)
-        relay.set_art(li, {'icon': icons.TV_INTERFACE, 'thumb': icons.TV_INTERFACE})
+        relay.set_art(li, _main_menu_art(icons.TV_INTERFACE))
         # Opens a window rather than listing anything, so not a folder (see _add_accounts_entry).
         self._add(url_for('tv'), li, self._browsed_from_outside())
         if kodi.setting_bool('show_accounts'):
@@ -566,7 +575,7 @@ class Plugin(pages.Pages):
         li.setLabel2(account.get('name') or '' if account else kodi.string(30123))
         li.getVideoInfoTag().setPlot(kodi.formatted(30112, account.get('name') or '') if account
                                      else kodi.string(30123))
-        relay.set_art(li, {'icon': icons.media('user.png'), 'thumb': icons.media('user.png')})
+        relay.set_art(li, _main_menu_art(icons.media('user.png')))
         # Only opens a dialog: as a folder its failed listing made Kodi leave the add-on (and re-run it on Back).
         self._add(url_for('accounts'), li, self._browsed_from_outside())
 
@@ -592,7 +601,7 @@ class Plugin(pages.Pages):
             return
         li = xbmcgui.ListItem(entry['title'], offscreen=True)
         thumb = entry.get('thumb') or icons.menu_entry(entry, default)
-        relay.set_art(li, {'icon': thumb, 'thumb': thumb})
+        relay.set_art(li, _main_menu_art(thumb))
         menu = []
         if target['type'] == 'browse' and (target.get('browse_id') or '').startswith('UC'):
             if entry.get('pinned'):
