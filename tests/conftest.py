@@ -40,7 +40,8 @@ def clean_state():
     xbmcaddon.SETTINGS.clear()
     xbmcaddon.SETTINGS.update({'shelves_as_folders': True, 'watched_threshold': 80, 'subs_asr': True,
                                 'show_accounts': True, 'image_quality': 2,
-                                'report_history': True, 'show_tv_interface': True})
+                                'report_history': True, 'show_tv_interface': True,
+                                'library_sections': True})
     xbmcplugin.reset()
     del xbmcgui.NOTIFICATIONS[:]
     yield

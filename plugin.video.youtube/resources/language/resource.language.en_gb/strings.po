@@ -776,3 +776,11 @@ msgstr ""
 msgctxt "#30251"
 msgid "For skins that show a folder's poster beside the list and otherwise fall back to a stock picture."
 msgstr ""
+
+msgctxt "#30252"
+msgid "Show YouTube's sections in the Library"
+msgstr ""
+
+msgctxt "#30253"
+msgid "Music, Movies & TV, Podcasts and Your videos. History, Watch later, Playlists and Liked videos stay."
+msgstr ""

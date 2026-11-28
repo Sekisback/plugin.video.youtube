@@ -821,7 +821,8 @@ class Plugin(pages.Pages):
             for index, shelf in enumerate(shelves):
                 if _is_section_row(shelf):
                     # Listed as they are; a folder for them would only be named Featured.
-                    self._render_items([i for i in shelf['items'] if i['title'] not in titles], browse_id)
+                    if kodi.setting_bool('library_sections'):
+                        self._render_items([i for i in shelf['items'] if i['title'] not in titles], browse_id)
                 else:
                     self._add_shelf_folder(desc, index, shelf)
             # Rows as folders: the continuation brings more rows, not more items.
