@@ -1,3 +1,58 @@
+# YouTube für Kodi, deutsche Fassung (Branch `kodi-de`)
+
+Dieser Branch ist ein Fork von **[anxdpanic/plugin.video.youtube](https://github.com/anxdpanic/plugin.video.youtube)**.
+Er enthält den jeweils aktuellen Stand des Originals (`master`) und zusätzlich die unten aufgeführten
+Änderungen. Was das Add-on allgemein kann, beschreibt die README des Originals weiter unten.
+
+Der Branch `master` dieses Forks ist eine unveränderte Kopie des Originals.
+
+## Änderungen gegenüber dem Original
+
+Neue Funktionen sind Einstellungen und so voreingestellt, dass sich das Add-on ohne Zutun wie das
+Original verhält (Ausnahme: die Mediathek, siehe unten).
+
+| Änderung | Einstellung (Vorgabe) |
+|---|---|
+| Deutsche Übersetzung aller Texte (`resource.language.de_de`) und deutsche Beschreibung in `addon.xml` | – |
+| „Zu ‚Später ansehen‘ hinzufügen“ im Kontextmenü von Videos, in der Ordneransicht und in der TV-Oberfläche (nicht bei Livestreams) | – |
+| Automatisches „Mag ich“: Ein Video bekommt ein „Mag ich“, sobald der eingestellte Anteil gelaufen ist oder es bis zum Ende läuft. Nur bei Anmeldung, nur für noch nicht bewertete Videos, nie bei Livestreams. Danach fragt „Video nach dem Ansehen bewerten“ des Originals nicht mehr nach | Allgemein → Konten: „Videos automatisch mit ‚Mag ich‘ bewerten“ (aus), „‚Mag ich‘ ab (% gesehen)“ (90 %) |
+| Eintrag „TV-Oberfläche“ im Hauptmenü ausblendbar | Menü: „TV-Oberfläche im Hauptmenü anzeigen“ (an) |
+| Add-on-Logo als Poster für alle Hauptmenüpunkte, für Skins wie Aeon Tajo, die neben der Liste das Poster des Ordners zeigen | Menü: „Add-on-Logo als Poster im Hauptmenü verwenden“ (aus) |
+| Mediathek: YouTubes erste Zeile ohne Titel erscheint nicht mehr als Ordner „Empfohlen“, ihre Einträge stehen direkt in der Liste (ohne die, die es dort schon gibt). Musik, Filme & Serien, Podcasts und Meine Videos lassen sich ausblenden | Menü: „YouTube-Bereiche in der Mediathek anzeigen“ (an) |
+
+Die eigenen Texte haben die IDs ab 30900, damit neue Texte des Originals (fortlaufend ab 30001) nicht mit
+ihnen zusammenstoßen.
+
+## Installieren
+
+Es gibt keine fertigen Zips. Ein installierbares Zip entsteht aus dem Branch mit
+
+```bash
+git archive --format=zip -o plugin.video.youtube.zip kodi-de plugin.video.youtube
+```
+
+In Kodi dann über Add-ons → „Aus ZIP-Datei installieren“. Die Add-on-ID ist dieselbe wie beim Original,
+das Zip ersetzt also eine vorhandene Installation von plugin.video.youtube.
+
+## Abgleich mit dem Original
+
+Die Action [Abgleich mit dem Original](.github/workflows/upstream-sync.yml) läuft jeden Montag früh und
+lässt sich unter „Actions“ auch von Hand starten. Sie
+
+1. holt `master` des Originals und hört auf, wenn es nichts Neues gibt,
+2. mergt es in `kodi-de` und lässt `ruff` und `pytest` laufen,
+3. schiebt bei Erfolg `kodi-de` und die Kopie des Originals in `master` nach GitHub,
+4. prüft, ob die deutsche Übersetzung zu jedem englischen Text einen Eintrag hat,
+5. eröffnet ein Issue mit dem Label `upstream-abgleich`, wenn der Merge Konflikte hat, Tests fehlschlagen,
+   der Push abgelehnt wird oder neue Texte übersetzt werden müssen. Bei einem Konflikt oder roten Tests
+   bleibt `kodi-de` unverändert.
+
+Ein Konflikt wird von Hand gelöst: Original mergen, die eigenen Änderungen wieder einbauen, Tests grün,
+fehlende deutsche Texte ergänzen, pushen, Issue schließen. Ändert das Original selbst Dateien unter
+`.github/workflows/`, lehnt GitHub den Push der Action ab; dann den Merge ebenfalls von Hand pushen.
+
+---
+
 # YouTube (plugin.video.youtube)
 
 A Kodi video add-on that browses YouTube with the TV layout: the TV sidebar, shelves,

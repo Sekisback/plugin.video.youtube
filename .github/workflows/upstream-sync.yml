@@ -1,0 +1,124 @@
+# Holt master des Originals (anxdpanic/plugin.video.youtube) in kodi-de und meldet per Issue, wenn
+# etwas von Hand gemacht werden muss. Beschreibung in der README unter "Abgleich mit dem Original".
+name: Abgleich mit dem Original
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'  # montags 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+
+env:
+  UPSTREAM: https://github.com/anxdpanic/plugin.video.youtube.git
+  BRANCH: kodi-de
+  LABEL: upstream-abgleich
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  sync:
+    if: github.repository != 'anxdpanic/plugin.video.youtube'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Original holen
+        id: fetch
+        run: |
+          git remote add upstream "$UPSTREAM"
+          git fetch upstream master
+          echo "neu=$(git rev-list --count HEAD..upstream/master)" >> "$GITHUB_OUTPUT"
+          echo "stand=$(git rev-parse --short upstream/master)" >> "$GITHUB_OUTPUT"
+
+      - name: Mergen
+        id: merge
+        if: steps.fetch.outputs.neu != '0'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git merge --no-ff --no-edit -m "Merge upstream master into $BRANCH" upstream/master; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > konflikte.txt
+            git merge --abort
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: ruff und pytest
+        id: check
+        if: steps.merge.outputs.ok == 'true'
+        run: |
+          pip install -q -r requirements-dev.txt
+          if { ruff check . && pytest -q; } > pruefung.txt 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pushen
+        id: push
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          if git push origin "HEAD:$BRANCH" > push.txt 2>&1 && git push origin upstream/master:master >> push.txt 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Übersetzung prüfen
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          python - <<'EOF' > uebersetzung.txt
+          import re
+          base = 'plugin.video.youtube/resources/language/resource.language.%s/strings.po'
+          def load(lang):
+              text = open(base % lang, encoding='utf-8').read()
+              return dict(re.findall(r'msgctxt "#(\d+)"\nmsgid "(.*)"', text))
+          en, de = load('en_gb'), load('de_de')
+          for key in sorted(set(en) - set(de)):
+              print('- #%s fehlt: "%s"' % (key, en[key]))
+          for key in sorted(k for k in en if k in de and en[k] != de[k]):
+              print('- #%s englischer Text geändert: "%s"' % (key, en[key]))
+          EOF
+
+      - name: Issue eröffnen
+        if: always() && steps.fetch.outputs.neu != '0' && steps.fetch.outputs.neu != ''
+        run: |
+          stand='${{ steps.fetch.outputs.stand }}'
+          {
+            if [ '${{ steps.merge.outputs.ok }}' = 'false' ]; then
+              echo "Der Merge von Original-master ($stand) in $BRANCH hat Konflikte. $BRANCH ist unverändert."
+              echo; echo 'Dateien mit Konflikten:'; echo; sed 's/^/- `/; s/$/`/' konflikte.txt
+            elif [ '${{ steps.check.outputs.ok }}' = 'false' ]; then
+              echo "Nach dem Merge von Original-master ($stand) schlagen ruff oder pytest fehl. $BRANCH ist unverändert."
+              echo; echo '```'; tail -n 80 pruefung.txt; echo '```'
+            elif [ '${{ steps.push.outputs.ok }}' = 'false' ]; then
+              echo "Merge und Tests mit Original-master ($stand) sind in Ordnung, aber der Push wurde abgelehnt"
+              echo "(zum Beispiel weil das Original Workflows geändert hat). Merge von Hand pushen."
+              echo; echo '```'; cat push.txt; echo '```'
+            elif [ -s uebersetzung.txt ]; then
+              echo "Original-master ($stand) ist in $BRANCH gemergt. Diese Texte brauchen eine deutsche Übersetzung:"
+              echo; cat uebersetzung.txt
+            fi
+          } > issue.md
+          [ -s issue.md ] || exit 0
+          echo "Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> issue.md
+          gh label create "$LABEL" --color D93F0B --description 'Abgleich mit dem Original' --force
+          offen=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')
+          if [ -n "$offen" ]; then
+            gh issue comment "$offen" --body-file issue.md
+          else
+            gh issue create --title "Abgleich mit dem Original ($stand)" --label "$LABEL" --body-file issue.md
+          fi
