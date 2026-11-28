@@ -275,6 +275,10 @@ class InnerTube:
         body = {'playlistId': 'WL', 'actions': [{'action': 'ACTION_ADD_VIDEO', 'addedVideoId': video_id}]}
         return self._post('browse/edit_playlist', body, TV).get('status') == 'STATUS_SUCCEEDED'
 
+    def like(self, video_id):
+        """Give a video the signed-in account's like."""
+        self._post('like/like', {'target': {'videoId': video_id}}, TV)
+
     def player_tracking(self, video_id):
         """The TV client's player response for the signed-in account. Its streams need signature
         solving and go unused, but its stats URLs are the ones YouTube counts towards history."""

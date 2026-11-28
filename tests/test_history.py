@@ -71,3 +71,75 @@ def test_tracker_only_reports_the_video_the_plugin_resolved(monkeypatch):
     history.publish('abcdefghijk', path)
     tracker.onAVStarted()
     assert looked_up == ['abcdefghijk'] and started == [12.0] and tracker.session is not None
+
+
+def watching(monkeypatch, video_id='abcdefghijk', live=False, report=True):
+    """A tracker that has claimed a playback of video_id; returns it and the list of liked ids."""
+    import xbmcaddon
+    monkeypatch.setitem(xbmcaddon.SETTINGS, 'auto_like', True)
+    monkeypatch.setitem(xbmcaddon.SETTINGS, 'auto_like_percent', 90)
+    monkeypatch.setitem(xbmcaddon.SETTINGS, 'report_history', report)
+    monkeypatch.setattr(history.threading, 'Thread', lambda target, args, name: type(
+        'T', (), {'daemon': False, 'start': lambda self: target(*args)})())
+    liked = []
+    tracker = history.Tracker(stats=lambda v: None, like=liked.append)
+    path = 'http://127.0.0.1:1/mpd/%s.mpd' % video_id
+    monkeypatch.setattr(xbmc.Player, 'PLAYING', path)
+    monkeypatch.setattr(xbmc.Player, 'TIME', 0.0)
+    monkeypatch.setattr(xbmc.Player, 'TOTAL', 300.0)
+    history.publish(video_id, path, live=live)
+    tracker.onAVStarted()
+    return tracker, liked
+
+
+def test_auto_like_once_the_threshold_is_reached(monkeypatch):
+    tracker, liked = watching(monkeypatch)
+    monkeypatch.setattr(xbmc.Player, 'TIME', 260.0)
+    tracker.tick()
+    assert liked == []
+    monkeypatch.setattr(xbmc.Player, 'TIME', 271.0)
+    tracker.tick()
+    tracker.tick()
+    assert liked == ['abcdefghijk']
+
+
+def test_auto_like_when_the_video_plays_to_the_end(monkeypatch):
+    """Short videos can end between two ticks."""
+    tracker, liked = watching(monkeypatch)
+    tracker.onPlayBackEnded()
+    assert liked == ['abcdefghijk']
+
+
+def test_auto_like_on_stop_uses_the_last_position_seen(monkeypatch):
+    tracker, liked = watching(monkeypatch)
+    monkeypatch.setattr(xbmc.Player, 'TIME', 100.0)
+    tracker.tick()
+    tracker.onPlayBackStopped()
+    assert liked == []
+    tracker, liked = watching(monkeypatch)
+    monkeypatch.setattr(xbmc.Player, 'TIME', 280.0)
+    tracker.paused = True
+    tracker.tick()
+    tracker.onPlayBackStopped()
+    assert liked == ['abcdefghijk']
+
+
+def test_no_auto_like_for_live_streams_or_when_off(monkeypatch):
+    import xbmcaddon
+    tracker, liked = watching(monkeypatch, live=True)
+    tracker.onPlayBackEnded()
+    assert liked == []
+    tracker, liked = watching(monkeypatch)
+    xbmcaddon.SETTINGS['auto_like'] = False
+    tracker.onPlayBackEnded()
+    assert liked == []
+
+
+def test_auto_like_works_without_reporting_history(monkeypatch):
+    looked_up = []
+    tracker, liked = watching(monkeypatch, report=False)
+    tracker.stats = looked_up.append
+    history.publish('abcdefghijk', xbmc.Player.PLAYING)
+    tracker.onAVStarted()
+    tracker.onPlayBackEnded()
+    assert looked_up == [] and liked == ['abcdefghijk']

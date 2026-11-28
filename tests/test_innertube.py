@@ -154,3 +154,14 @@ def test_add_to_watch_later_edits_the_wl_playlist(api, monkeypatch):
 def test_add_to_watch_later_reports_a_refusal(api, monkeypatch):
     responses(monkeypatch, {'status': 'STATUS_FAILED'})
     assert api.add_to_watch_later('abcdefghijk') is False
+
+
+def test_like_sends_the_video_to_like_like(api, monkeypatch):
+    sent = []
+
+    def request_json(url, data=None, headers=None, **kwargs):
+        sent.append((url.split('/v1/')[1].split('?')[0], json.loads(data)['target']))
+        return {}
+    monkeypatch.setattr(http, 'request_json', request_json)
+    api.like('abcdefghijk')
+    assert sent == [('like/like', {'videoId': 'abcdefghijk'})]
