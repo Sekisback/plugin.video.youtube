@@ -732,3 +732,19 @@ msgstr ""
 msgctxt "#30240"
 msgid "Play (audio only)"
 msgstr ""
+
+msgctxt "#30241"
+msgid "Save to Watch later"
+msgstr ""
+
+msgctxt "#30242"
+msgid "Saved to Watch later"
+msgstr ""
+
+msgctxt "#30243"
+msgid "Sign in to use Watch later"
+msgstr ""
+
+msgctxt "#30244"
+msgid "Couldn't save to Watch later"
+msgstr ""
