@@ -372,6 +372,39 @@ def test_channel_rows_pointing_back_at_the_channel_open_the_row(monkeypatch):
     assert urls[1] == router.url_for('browse', id='VLPLx', title='A playlist')
 
 
+def test_library_section_row_is_listed_inline_without_duplicates(monkeypatch):
+    """The Library's first row has no title and holds YouTube's sections (History, Music, ...). It
+    lists those directly instead of a folder named Featured, leaving out the ones with their own row."""
+    def section(title, browse_id):
+        return parser._item_base('folder', title, '', {'type': 'browse', 'browse_id': browse_id})
+
+    def shelf(title, items):
+        return {'title': title, 'items': items, 'continuation': None, 'shorts': False, 'endpoint': None}
+    page = {'header': None, 'tabs': [], 'continuation': None, 'shelves': [
+        shelf('', [section('History', 'FEhistory'), section('Music', 'FEmusic_last_played'),
+                   section('Podcasts', 'FEcollection_podcasts')]),
+        shelf('History', [video('abcdefghijk')]),
+        shelf('Liked videos', [video('bcdefghijkl')])]}
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    run('browse', '?id=FElibrary').dispatch()
+    labels = [li.label for _, li, _ in xbmcplugin.ITEMS]
+    assert labels == ['Music', 'Podcasts', 'History', 'Liked videos']
+    assert router.url_for('browse', id='FEmusic_last_played', title='Music') in [u for u, _, _ in xbmcplugin.ITEMS]
+
+
+def test_untitled_row_of_videos_still_gets_a_folder(monkeypatch):
+    def shelf(title, ids):
+        return {'title': title, 'items': [video(i) for i in ids], 'continuation': None, 'shorts': False,
+                'endpoint': None}
+    page = {'header': None, 'tabs': [], 'continuation': None, 'shelves': [
+        shelf('', ['abcdefghijk']), shelf('Trending', ['bcdefghijkl']), shelf('Gaming', ['cdefghijklm'])]}
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    run('browse', '?id=FEtopics').dispatch()
+    assert [li.label for _, li, _ in xbmcplugin.ITEMS] == ['str30133', 'Trending', 'Gaming']
+
+
 def playlist_items(monkeypatch, ids):
     items = []
     for video_id in ids:
