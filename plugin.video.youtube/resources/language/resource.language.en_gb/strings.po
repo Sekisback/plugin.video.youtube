@@ -732,3 +732,11 @@ msgstr ""
 msgctxt "#30240"
 msgid "Play (audio only)"
 msgstr ""
+
+msgctxt "#30248"
+msgid "Show TV interface in the main menu"
+msgstr ""
+
+msgctxt "#30249"
+msgid "It stays available under Add-ons > Program add-ons."
+msgstr ""
