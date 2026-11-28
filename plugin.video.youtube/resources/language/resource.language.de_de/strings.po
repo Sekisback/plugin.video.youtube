@@ -1,0 +1,734 @@
+# Kodi Media Center language file
+# Addon Name: YouTube
+# Addon id: plugin.video.youtube
+msgid ""
+msgstr ""
+"Project-Id-Version: plugin.video.youtube\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de_DE\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# Settings: categories and groups
+msgctxt "#30000"
+msgid "General"
+msgstr "Allgemein"
+
+msgctxt "#30001"
+msgid "Ask \"Who's watching?\" when opening the add-on"
+msgstr "Beim Öffnen des Add-ons „Wer schaut gerade?“ fragen"
+
+msgctxt "#30002"
+msgid "Content region (two-letter code, empty = automatic)"
+msgstr "Region für Inhalte (Ländercode mit zwei Buchstaben, leer = automatisch)"
+
+msgctxt "#30010"
+msgid "Menu"
+msgstr "Menü"
+
+msgctxt "#30011"
+msgid "Customise main menu"
+msgstr "Hauptmenü anpassen"
+
+msgctxt "#30012"
+msgid "Hide Shorts"
+msgstr "Shorts ausblenden"
+
+msgctxt "#30013"
+msgid "Hide watched videos"
+msgstr "Gesehene Videos ausblenden"
+
+msgctxt "#30014"
+msgid "Treat as watched from (% played)"
+msgstr "Als gesehen werten ab (% abgespielt)"
+
+msgctxt "#30015"
+msgid "Sort subscribed channels A-Z"
+msgstr "Abonnierte Kanäle alphabetisch sortieren"
+
+msgctxt "#30016"
+msgid "Show subscribed channels in the main menu"
+msgstr "Abonnierte Kanäle im Hauptmenü anzeigen"
+
+msgctxt "#30017"
+msgid "Reset main menu"
+msgstr "Hauptmenü zurücksetzen"
+
+msgctxt "#30018"
+msgid "Main menu"
+msgstr "Hauptmenü"
+
+msgctxt "#30019"
+msgid "Show each shelf as a folder (off = list all shelves' videos on one page)"
+msgstr "Jedes Regal als eigenen Ordner zeigen (aus = Videos aller Regale auf einer Seite)"
+
+msgctxt "#30020"
+msgid "Playback"
+msgstr "Wiedergabe"
+
+msgctxt "#30021"
+msgid "Maximum quality"
+msgstr "Höchste Qualität"
+
+msgctxt "#30022"
+msgid "Preferred video codec"
+msgstr "Bevorzugter Video-Codec"
+
+msgctxt "#30023"
+msgid "Allow HDR"
+msgstr "HDR erlauben"
+
+msgctxt "#30024"
+msgid "Preferred audio track"
+msgstr "Bevorzugte Tonspur"
+
+msgctxt "#30025"
+msgid "Automatic"
+msgstr "Automatisch"
+
+msgctxt "#30026"
+msgid "Original"
+msgstr "Original"
+
+msgctxt "#30027"
+msgid "Kodi language"
+msgstr "Kodi-Sprache"
+
+msgctxt "#30028"
+msgid "Any"
+msgstr "Beliebig"
+
+msgctxt "#30050"
+msgid "2160p (4K)"
+msgstr "2160p (4K)"
+
+msgctxt "#30051"
+msgid "1440p"
+msgstr "1440p"
+
+msgctxt "#30052"
+msgid "1080p"
+msgstr "1080p"
+
+msgctxt "#30053"
+msgid "720p"
+msgstr "720p"
+
+msgctxt "#30054"
+msgid "480p"
+msgstr "480p"
+
+msgctxt "#30055"
+msgid "360p"
+msgstr "360p"
+
+msgctxt "#30056"
+msgid "240p"
+msgstr "240p"
+
+msgctxt "#30057"
+msgid "144p"
+msgstr "144p"
+
+msgctxt "#30058"
+msgid "VP9"
+msgstr "VP9"
+
+msgctxt "#30059"
+msgid "AV1"
+msgstr "AV1"
+
+msgctxt "#30060"
+msgid "H.264 (AVC)"
+msgstr "H.264 (AVC)"
+
+msgctxt "#30061"
+msgid "4320p (8K)"
+msgstr "4320p (8K)"
+
+msgctxt "#30030"
+msgid "Subtitles"
+msgstr "Untertitel"
+
+msgctxt "#30031"
+msgid "Include auto-generated subtitles"
+msgstr "Automatisch erzeugte Untertitel einbeziehen"
+
+msgctxt "#30032"
+msgid "Translate subtitles to (language code, empty = Kodi language)"
+msgstr "Untertitel übersetzen in (Sprachcode, leer = Kodi-Sprache)"
+
+msgctxt "#30033"
+msgid "More translation languages (comma-separated codes)"
+msgstr "Weitere Übersetzungssprachen (Codes mit Komma getrennt)"
+
+msgctxt "#30040"
+msgid "Accounts"
+msgstr "Konten"
+
+msgctxt "#30041"
+msgid "Sign in"
+msgstr "Anmelden"
+
+msgctxt "#30042"
+msgid "Switch account"
+msgstr "Konto wechseln"
+
+msgctxt "#30043"
+msgid "Sign out"
+msgstr "Abmelden"
+
+msgctxt "#30044"
+msgid "Add watched videos to YouTube history"
+msgstr "Gesehene Videos in den YouTube-Verlauf eintragen"
+
+msgctxt "#30045"
+msgid "When signed in, tell YouTube what you watch so it appears in your history and keeps your progress."
+msgstr "Bei Anmeldung erfährt YouTube, was angesehen wird. Es erscheint dann im Verlauf, und der Fortschritt bleibt erhalten."
+
+msgctxt "#30046"
+msgid "Pages to load at once"
+msgstr "Seiten pro Abruf"
+
+msgctxt "#30047"
+msgid "How many of YouTube's pages each list loads before Next page. More pages make longer lists but take longer to open."
+msgstr "Wie viele YouTube-Seiten jede Liste lädt, bevor „Nächste Seite“ erscheint. Mehr Seiten ergeben längere Listen, die aber länger zum Öffnen brauchen."
+
+# Runtime
+msgctxt "#30100"
+msgid "Search"
+msgstr "Suche"
+
+msgctxt "#30101"
+msgid "New search"
+msgstr "Neue Suche"
+
+msgctxt "#30102"
+msgid "Next page"
+msgstr "Nächste Seite"
+
+msgctxt "#30103"
+msgid "Go to channel"
+msgstr "Zum Kanal"
+
+msgctxt "#30104"
+msgid "Related videos"
+msgstr "Ähnliche Videos"
+
+msgctxt "#30105"
+msgid "Full details"
+msgstr "Alle Details"
+
+msgctxt "#30106"
+msgid "Pin to main menu"
+msgstr "Ans Hauptmenü anheften"
+
+msgctxt "#30107"
+msgid "Unpin from main menu"
+msgstr "Vom Hauptmenü lösen"
+
+msgctxt "#30108"
+msgid "Accounts"
+msgstr "Konten"
+
+msgctxt "#30109"
+msgid "Sign in with a TV code"
+msgstr "Mit TV-Code anmelden"
+
+msgctxt "#30110"
+msgid "On a phone or computer, go to [B]%s[/B] and enter this code:"
+msgstr "Auf einem Handy oder Computer [B]%s[/B] öffnen und diesen Code eingeben:"
+
+msgctxt "#30111"
+msgid "Waiting for you to approve the sign-in…"
+msgstr "Warte auf die Bestätigung der Anmeldung …"
+
+msgctxt "#30112"
+msgid "Signed in as %s"
+msgstr "Angemeldet als %s"
+
+msgctxt "#30113"
+msgid "Sign-in failed: %s"
+msgstr "Anmeldung fehlgeschlagen: %s"
+
+msgctxt "#30114"
+msgid "Who's watching?"
+msgstr "Wer schaut gerade?"
+
+msgctxt "#30115"
+msgid "Guest (signed out)"
+msgstr "Gast (nicht angemeldet)"
+
+msgctxt "#30116"
+msgid "Show or hide menu items"
+msgstr "Menüpunkte ein- oder ausblenden"
+
+msgctxt "#30117"
+msgid "Reorder menu items"
+msgstr "Menüpunkte umsortieren"
+
+msgctxt "#30118"
+msgid "Move \"%s\" to position"
+msgstr "„%s“ verschieben an Position"
+
+msgctxt "#30119"
+msgid "Main menu updated"
+msgstr "Hauptmenü aktualisiert"
+
+msgctxt "#30120"
+msgid "No playable streams were found for this video"
+msgstr "Für dieses Video wurden keine abspielbaren Streams gefunden"
+
+msgctxt "#30121"
+msgid "Choose an item to move"
+msgstr "Eintrag zum Verschieben wählen"
+
+msgctxt "#30122"
+msgid "Done"
+msgstr "Fertig"
+
+msgctxt "#30123"
+msgid "Signed out"
+msgstr "Abgemeldet"
+
+msgctxt "#30124"
+msgid "This page is empty"
+msgstr "Diese Seite ist leer"
+
+msgctxt "#30125"
+msgid "Sign in to see this page"
+msgstr "Für diese Seite bitte anmelden"
+
+msgctxt "#30126"
+msgid "Play all"
+msgstr "Alle abspielen"
+
+msgctxt "#30127"
+msgid "Live"
+msgstr "Live"
+
+msgctxt "#30128"
+msgid "Remove from search history"
+msgstr "Aus dem Suchverlauf entfernen"
+
+msgctxt "#30129"
+msgid "Request failed: %s"
+msgstr "Anfrage fehlgeschlagen: %s"
+
+msgctxt "#30130"
+msgid "Code expired, try again"
+msgstr "Code abgelaufen, bitte erneut versuchen"
+
+msgctxt "#30131"
+msgid "Account %s"
+msgstr "Konto %s"
+
+msgctxt "#30132"
+msgid "Signed-in account no longer valid, sign in again"
+msgstr "Das angemeldete Konto ist nicht mehr gültig, bitte neu anmelden"
+
+msgctxt "#30133"
+msgid "Featured"
+msgstr "Empfohlen"
+
+msgctxt "#30134"
+msgid "Channels"
+msgstr "Kanäle"
+
+msgctxt "#30135"
+msgid "YouTube is busy right now, try again in a moment"
+msgstr "YouTube ist gerade ausgelastet, gleich noch einmal versuchen"
+
+msgctxt "#30136"
+msgid "YouTube couldn't open this page"
+msgstr "YouTube konnte diese Seite nicht öffnen"
+
+msgctxt "#30137"
+msgid "YouTube isn't responding, try again later"
+msgstr "YouTube antwortet nicht, später noch einmal versuchen"
+
+msgctxt "#30138"
+msgid "Can't reach YouTube, check the network connection"
+msgstr "YouTube ist nicht erreichbar, bitte die Netzwerkverbindung prüfen"
+
+msgctxt "#30139"
+msgid "Chapters"
+msgstr "Kapitel"
+
+msgctxt "#30140"
+msgid "This video has no chapters"
+msgstr "Dieses Video hat keine Kapitel"
+
+msgctxt "#30141"
+msgid "Watched %d%%"
+msgstr "%d%% gesehen"
+
+msgctxt "#30142"
+msgid "Watched"
+msgstr "Gesehen"
+
+msgctxt "#30143"
+msgid "Advanced"
+msgstr "Erweitert"
+
+msgctxt "#30144"
+msgid "Service port"
+msgstr "Dienst-Port"
+
+msgctxt "#30145"
+msgid "Local port for the add-on's background service, which serves video manifests and subtitles to the player. Only this device can reach it. Change it if another add-on or program needs this port; 0 picks any free port."
+msgstr "Lokaler Port des Hintergrunddienstes, der Video-Manifeste und Untertitel an den Player ausliefert. Nur dieses Gerät kann ihn erreichen. Ändern, wenn ein anderes Add-on oder Programm diesen Port braucht. 0 wählt einen beliebigen freien Port."
+
+msgctxt "#30146"
+msgid "Port %d is in use, using %d"
+msgstr "Port %d ist belegt, verwende %d"
+
+msgctxt "#30150"
+msgid "Maintenance"
+msgstr "Wartung"
+
+msgctxt "#30151"
+msgid "Cached pages"
+msgstr "Zwischengespeicherte Seiten"
+
+msgctxt "#30152"
+msgid "Temporary files"
+msgstr "Temporäre Dateien"
+
+msgctxt "#30153"
+msgid "Channel art and descriptions"
+msgstr "Kanalbilder und Beschreibungen"
+
+msgctxt "#30154"
+msgid "Search history"
+msgstr "Suchverlauf"
+
+msgctxt "#30155"
+msgid "YouTube visitor ID"
+msgstr "YouTube-Besucher-ID"
+
+msgctxt "#30156"
+msgid "All of the above"
+msgstr "Alles oben Genannte"
+
+msgctxt "#30157"
+msgid "%s will be cleared. Continue?"
+msgstr "%s wird gelöscht. Fortfahren?"
+
+msgctxt "#30158"
+msgid "Cleared: %s"
+msgstr "Gelöscht: %s"
+
+msgctxt "#30159"
+msgid "Nothing to clear"
+msgstr "Nichts zu löschen"
+
+msgctxt "#30160"
+msgid "Clear"
+msgstr "Löschen"
+
+msgctxt "#30161"
+msgid "Fetch descriptions for listed videos"
+msgstr "Beschreibungen für gelistete Videos abrufen"
+
+msgctxt "#30162"
+msgid "Read each listed video's watch page for its full description, subscribers and likes before the listing is shown. Descriptions are kept for 30 days, so only new videos are read again. Turn off for faster listings."
+msgstr "Liest vor dem Anzeigen der Liste für jedes Video die Watch-Seite, um vollständige Beschreibung, Abonnenten und Likes zu holen. Beschreibungen werden 30 Tage aufbewahrt, nur neue Videos werden erneut gelesen. Ausschalten für schnellere Listen."
+
+msgctxt "#30167"
+msgid "TV interface"
+msgstr "TV-Oberfläche"
+
+msgctxt "#30168"
+msgid "Upcoming"
+msgstr "Demnächst"
+
+msgctxt "#30169"
+msgid "Playlist"
+msgstr "Playlist"
+
+msgctxt "#30170"
+msgid "Loading…"
+msgstr "Wird geladen …"
+
+msgctxt "#30171"
+msgid "Clear search history"
+msgstr "Suchverlauf löschen"
+
+msgctxt "#30172"
+msgid "Forget all %d past searches"
+msgstr "Alle %d früheren Suchen vergessen"
+
+msgctxt "#30173"
+msgid "Forget every past search?"
+msgstr "Alle früheren Suchen vergessen?"
+
+msgctxt "#30174"
+msgid "Recent searches"
+msgstr "Letzte Suchen"
+
+msgctxt "#30175"
+msgid "Type what to search YouTube for"
+msgstr "Suchbegriff für YouTube eingeben"
+
+msgctxt "#30176"
+msgid "Search again for \"%s\""
+msgstr "Erneut suchen nach „%s“"
+
+msgctxt "#30177"
+msgid "Show Accounts in the main menu"
+msgstr "Konten im Hauptmenü anzeigen"
+
+msgctxt "#30178"
+msgid "Image quality"
+msgstr "Bildqualität"
+
+msgctxt "#30179"
+msgid "How large the thumbnails, channel pictures and banners are. YouTube sends them small; larger looks sharper on a big screen but takes longer to load and more room in Kodi's cache."
+msgstr "Wie groß Vorschaubilder, Kanalbilder und Banner geladen werden. YouTube liefert sie klein. Größer wirkt auf einem großen Bildschirm schärfer, lädt aber länger und braucht mehr Platz im Kodi-Cache."
+
+msgctxt "#30180"
+msgid "High"
+msgstr "Hoch"
+
+msgctxt "#30181"
+msgid "Medium"
+msgstr "Mittel"
+
+msgctxt "#30182"
+msgid "As sent by YouTube"
+msgstr "Wie von YouTube geliefert"
+
+msgctxt "#30183"
+msgid "YouTube wants to confirm you're not a bot. This mostly happens on a VPN; try playing with Kodi left out of the VPN"
+msgstr "YouTube möchte bestätigt haben, dass hier kein Bot zugreift. Das passiert meist über ein VPN. Kodi dann am VPN vorbei abspielen lassen."
+
+msgctxt "#30184"
+msgid "Play (choose quality)"
+msgstr "Abspielen (Qualität wählen)"
+
+msgctxt "#30185"
+msgid "Choose quality"
+msgstr "Qualität wählen"
+
+# Settings: SponsorBlock
+msgctxt "#30186"
+msgid "SponsorBlock"
+msgstr "SponsorBlock"
+
+msgctxt "#30187"
+msgid "Skip segments using SponsorBlock"
+msgstr "Abschnitte mit SponsorBlock überspringen"
+
+msgctxt "#30188"
+msgid "Look up crowd-sourced segment times on sponsor.ajay.app when a video plays. Only part of a hash of the video ID is sent."
+msgstr "Beim Abspielen die von Nutzern gemeldeten Abschnittszeiten auf sponsor.ajay.app abfragen. Gesendet wird nur ein Teil eines Hashwerts der Video-ID."
+
+msgctxt "#30189"
+msgid "Segment categories"
+msgstr "Abschnittsarten"
+
+msgctxt "#30190"
+msgid "Sponsor"
+msgstr "Sponsor"
+
+msgctxt "#30191"
+msgid "Unpaid/self promotion"
+msgstr "Unbezahlte Werbung/Eigenwerbung"
+
+msgctxt "#30192"
+msgid "Interaction reminder"
+msgstr "Aufforderung zur Interaktion"
+
+msgctxt "#30193"
+msgid "Intermission/intro animation"
+msgstr "Pause/Intro-Animation"
+
+msgctxt "#30194"
+msgid "Endcards/credits"
+msgstr "Abspann/Endkarten"
+
+msgctxt "#30195"
+msgid "Preview/recap"
+msgstr "Vorschau/Rückblick"
+
+msgctxt "#30196"
+msgid "Hook/greetings"
+msgstr "Einstieg/Begrüßung"
+
+msgctxt "#30197"
+msgid "Tangents/jokes"
+msgstr "Abschweifungen/Witze"
+
+msgctxt "#30198"
+msgid "Music: non-music section"
+msgstr "Musik: Abschnitt ohne Musik"
+
+msgctxt "#30199"
+msgid "Segment action"
+msgstr "Aktion für Abschnitte"
+
+msgctxt "#30200"
+msgid "Skip automatically"
+msgstr "Automatisch überspringen"
+
+msgctxt "#30201"
+msgid "Show markers only"
+msgstr "Nur Markierungen anzeigen"
+
+msgctxt "#30202"
+msgid "Skip by seeking instead of using EDL"
+msgstr "Per Sprung überspringen statt mit EDL"
+
+msgctxt "#30203"
+msgid "Seek past segments from the add-on rather than passing an EDL file to Kodi. Used anyway when Kodi does not support EDL for add-ons."
+msgstr "Abschnitte vom Add-on aus überspringen, statt Kodi eine EDL-Datei zu übergeben. Wird ohnehin verwendet, wenn Kodi EDL für Add-ons nicht unterstützt."
+
+msgctxt "#30204"
+msgid "New uploads"
+msgstr "Neue Uploads"
+
+msgctxt "#30205"
+msgid "Network"
+msgstr "Netzwerk"
+
+msgctxt "#30206"
+msgid "Proxy"
+msgstr "Proxy"
+
+msgctxt "#30207"
+msgid "Send everything the add-on fetches from the internet (YouTube, sign-in, subtitles, thumbnails, SponsorBlock, and video unless turned off below) through a proxy, for example where YouTube is blocked."
+msgstr "Alles, was das Add-on aus dem Internet lädt (YouTube, Anmeldung, Untertitel, Vorschaubilder, SponsorBlock und Video, wenn unten nicht ausgeschaltet), über einen Proxy senden, zum Beispiel wenn YouTube gesperrt ist."
+
+msgctxt "#30208"
+msgid "None"
+msgstr "Keiner"
+
+msgctxt "#30209"
+msgid "HTTP"
+msgstr "HTTP"
+
+msgctxt "#30210"
+msgid "SOCKS5"
+msgstr "SOCKS5"
+
+msgctxt "#30211"
+msgid "Proxy server"
+msgstr "Proxy-Server"
+
+msgctxt "#30212"
+msgid "The proxy's host name or IP address. With SOCKS5, YouTube's addresses are looked up by the proxy."
+msgstr "Hostname oder IP-Adresse des Proxys. Bei SOCKS5 löst der Proxy die Adressen von YouTube auf."
+
+msgctxt "#30213"
+msgid "Proxy port"
+msgstr "Proxy-Port"
+
+msgctxt "#30214"
+msgid "Proxy username"
+msgstr "Proxy-Benutzername"
+
+msgctxt "#30215"
+msgid "Proxy password"
+msgstr "Proxy-Passwort"
+
+msgctxt "#30216"
+msgid "Leave empty when the proxy needs no sign-in."
+msgstr "Leer lassen, wenn der Proxy keine Anmeldung braucht."
+
+msgctxt "#30217"
+msgid "Send video through the proxy"
+msgstr "Video über den Proxy senden"
+
+msgctxt "#30218"
+msgid "Video is played by InputStream Adaptive, which can't use an add-on's proxy, so the add-on's background service fetches it through the proxy and passes it on. Turn off if video plays fine without the proxy: passing it on takes some of the device's processor."
+msgstr "Video spielt InputStream Adaptive ab, das den Proxy eines Add-ons nicht nutzen kann. Deshalb holt der Hintergrunddienst des Add-ons das Video über den Proxy und reicht es weiter. Ausschalten, wenn Video auch ohne Proxy läuft: Das Weiterreichen kostet Rechenleistung."
+
+msgctxt "#30219"
+msgid "Audio"
+msgstr "Ton"
+
+msgctxt "#30220"
+msgid "Audio formats"
+msgstr "Tonformate"
+
+msgctxt "#30221"
+msgid "Only the ticked formats are offered to the player. When a video has none of them, its AAC audio plays instead."
+msgstr "Nur die angehakten Formate werden dem Player angeboten. Hat ein Video keines davon, wird sein AAC-Ton abgespielt."
+
+msgctxt "#30222"
+msgid "AAC"
+msgstr "AAC"
+
+msgctxt "#30223"
+msgid "Opus"
+msgstr "Opus"
+
+msgctxt "#30224"
+msgid "AC-3 (Dolby Digital)"
+msgstr "AC-3 (Dolby Digital)"
+
+msgctxt "#30225"
+msgid "E-AC-3 (Dolby Digital Plus)"
+msgstr "E-AC-3 (Dolby Digital Plus)"
+
+msgctxt "#30226"
+msgid "Preferred audio format"
+msgstr "Bevorzugtes Tonformat"
+
+msgctxt "#30227"
+msgid "Allow surround sound"
+msgstr "Raumklang erlauben"
+
+msgctxt "#30228"
+msgid "Turn off to offer only stereo audio."
+msgstr "Ausschalten, um nur Stereoton anzubieten."
+
+msgctxt "#30229"
+msgid "Subtitles to offer"
+msgstr "Angebotene Untertitel"
+
+msgctxt "#30230"
+msgid "Preferred languages are the translation language (or Kodi's language) and the more translation languages set below."
+msgstr "Bevorzugte Sprachen sind die Übersetzungssprache (oder die Kodi-Sprache) und die weiteren Übersetzungssprachen unten."
+
+msgctxt "#30231"
+msgid "All"
+msgstr "Alle"
+
+msgctxt "#30232"
+msgid "Preferred languages"
+msgstr "Bevorzugte Sprachen"
+
+msgctxt "#30233"
+msgid "Preferred languages, else English"
+msgstr "Bevorzugte Sprachen, sonst Englisch"
+
+msgctxt "#30234"
+msgid "None"
+msgstr "Keine"
+
+msgctxt "#30235"
+msgid "Subtitle format"
+msgstr "Untertitelformat"
+
+msgctxt "#30236"
+msgid "Try TTML if WebVTT subtitles don't show or look wrong on this device."
+msgstr "TTML versuchen, wenn WebVTT-Untertitel auf diesem Gerät nicht oder falsch angezeigt werden."
+
+msgctxt "#30237"
+msgid "WebVTT"
+msgstr "WebVTT"
+
+msgctxt "#30238"
+msgid "TTML"
+msgstr "TTML"
+
+msgctxt "#30239"
+msgid "Version 7 settings carried over"
+msgstr "Einstellungen von Version 7 übernommen"
+
+msgctxt "#30240"
+msgid "Play (audio only)"
+msgstr "Abspielen (nur Ton)"
