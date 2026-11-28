@@ -732,3 +732,11 @@ msgstr ""
 msgctxt "#30240"
 msgid "Play (audio only)"
 msgstr ""
+
+msgctxt "#30252"
+msgid "Show YouTube's sections in the Library"
+msgstr ""
+
+msgctxt "#30253"
+msgid "Music, Movies & TV, Podcasts and Your videos. History, Watch later, Playlists and Liked videos stay."
+msgstr ""

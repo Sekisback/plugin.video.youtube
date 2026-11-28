@@ -393,6 +393,23 @@ def test_library_section_row_is_listed_inline_without_duplicates(monkeypatch):
     assert router.url_for('browse', id='FEmusic_last_played', title='Music') in [u for u, _, _ in xbmcplugin.ITEMS]
 
 
+def test_library_sections_can_be_hidden(monkeypatch):
+    def section(title, browse_id):
+        return parser._item_base('folder', title, '', {'type': 'browse', 'browse_id': browse_id})
+
+    def shelf(title, items):
+        return {'title': title, 'items': items, 'continuation': None, 'shorts': False, 'endpoint': None}
+    page = {'header': None, 'tabs': [], 'continuation': None, 'shelves': [
+        shelf('', [section('History', 'FEhistory'), section('Music', 'FEmusic_last_played')]),
+        shelf('History', [video('abcdefghijk')]),
+        shelf('Liked videos', [video('bcdefghijkl')])]}
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    xbmcaddon.SETTINGS['library_sections'] = False
+    run('browse', '?id=FElibrary').dispatch()
+    assert [li.label for _, li, _ in xbmcplugin.ITEMS] == ['History', 'Liked videos']
+
+
 def test_untitled_row_of_videos_still_gets_a_folder(monkeypatch):
     def shelf(title, ids):
         return {'title': title, 'items': [video(i) for i in ids], 'continuation': None, 'shorts': False,
