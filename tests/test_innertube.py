@@ -1,5 +1,3 @@
-import json
-
 import pytest
 
 from resources.lib.youtube import http, innertube
@@ -135,22 +133,3 @@ def test_other_unplayable_reasons_are_not_bot_checks(api, monkeypatch):
         api.player('abcdefghijk')
     assert not err.value.bot_check
     assert set(hosts) == {'https://www.youtube.com'}
-
-
-def test_add_to_watch_later_edits_the_wl_playlist(api, monkeypatch):
-    sent = []
-
-    def request_json(url, data=None, headers=None, **kwargs):
-        sent.append((url.split('/v1/')[1].split('?')[0], json.loads(data)))
-        return {'status': 'STATUS_SUCCEEDED'}
-    monkeypatch.setattr(http, 'request_json', request_json)
-    assert api.add_to_watch_later('abcdefghijk') is True
-    [(endpoint, body)] = sent
-    assert endpoint == 'browse/edit_playlist'
-    assert body['playlistId'] == 'WL'
-    assert body['actions'] == [{'action': 'ACTION_ADD_VIDEO', 'addedVideoId': 'abcdefghijk'}]
-
-
-def test_add_to_watch_later_reports_a_refusal(api, monkeypatch):
-    responses(monkeypatch, {'status': 'STATUS_FAILED'})
-    assert api.add_to_watch_later('abcdefghijk') is False

@@ -169,3 +169,50 @@ def test_auto_like_only_rates_unrated_videos(monkeypatch, status, saved):
     monkeypatch.setattr(history.rating, 'save', lambda api, video_id, s, params: sent.append(s) or True)
     history._like('abcdefghijk')
     assert sent == saved
+
+
+def _follow(monkeypatch, path):
+    """A tracker following the plugin's video at `path`, with the stops it reports."""
+    monkeypatch.setattr(history.Tracker, '_begin', lambda self, claimed, position: None)
+    stopped = []
+    tracker = history.Tracker(stats=lambda video_id: None, stopped=stopped.append)
+    monkeypatch.setattr(xbmc.Player, 'PLAYING', path)
+    history.publish('abcdefghijk', path)
+    tracker.onAVStarted()
+    return tracker, stopped
+
+
+def test_streams_starting_again_do_not_stop_the_video(monkeypatch):
+    """Kodi can start a video's streams again while it plays (a seek near the start, a skipped
+    segment); that isn't the video stopping, so no rating is asked for."""
+    tracker, stopped = _follow(monkeypatch, 'http://127.0.0.1:1/mpd/abcdefghijk.mpd')
+    tracker.onAVStarted()
+    assert stopped == [] and tracker.playing['video_id'] == 'abcdefghijk'
+    tracker.onPlayBackStopped()
+    assert stopped == ['abcdefghijk']
+
+
+def test_the_next_video_stops_the_last_one(monkeypatch):
+    tracker, stopped = _follow(monkeypatch, 'http://127.0.0.1:1/mpd/abcdefghijk.mpd')
+    nxt = 'http://127.0.0.1:1/mpd/bcdefghijkl.mpd'
+    monkeypatch.setattr(xbmc.Player, 'PLAYING', nxt)
+    history.publish('bcdefghijkl', nxt)
+    tracker.onAVStarted()
+    assert stopped == ['abcdefghijk'] and tracker.playing['video_id'] == 'bcdefghijkl'
+
+
+def test_something_else_playing_stops_the_video(monkeypatch):
+    tracker, stopped = _follow(monkeypatch, 'http://127.0.0.1:1/mpd/abcdefghijk.mpd')
+    monkeypatch.setattr(xbmc.Player, 'PLAYING', 'smb://nas/movie.mkv')
+    tracker.onAVStarted()
+    assert stopped == ['abcdefghijk'] and tracker.playing is None
+
+
+def test_streams_starting_again_keep_the_progress_for_auto_like(monkeypatch):
+    tracker, liked = watching(monkeypatch)
+    monkeypatch.setattr(xbmc.Player, 'TIME', 200.0)
+    tracker.tick()
+    tracker.onAVStarted()
+    assert tracker.playing['video_id'] == 'abcdefghijk' and tracker.progress == pytest.approx(2 / 3)
+    tracker.onPlayBackEnded()
+    assert liked == ['abcdefghijk']

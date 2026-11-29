@@ -216,10 +216,6 @@ msgctxt "#30104"
 msgid "Related videos"
 msgstr "Ähnliche Videos"
 
-msgctxt "#30105"
-msgid "Full details"
-msgstr "Alle Details"
-
 msgctxt "#30106"
 msgid "Pin to main menu"
 msgstr "Ans Hauptmenü anheften"
@@ -793,21 +789,37 @@ msgctxt "#30255"
 msgid "Offer each video quality and audio track once, in the preferred codec. Turn off to also offer the same quality or track in every other codec YouTube has."
 msgstr "Jede Videoqualität und Tonspur nur einmal anbieten, im bevorzugten Codec. Ausgeschaltet wird dieselbe Qualität oder Tonspur zusätzlich in jedem anderen Codec angeboten, den YouTube hat."
 
-msgctxt "#30900"
+msgctxt "#30256"
+msgid "Audio only"
+msgstr "Nur Ton"
+
+msgctxt "#30257"
+msgid "Play videos without their picture. Live streams still play with video, and Play (with video) in a video's menu plays one with its picture."
+msgstr "Videos ohne Bild abspielen. Livestreams laufen weiter mit Bild, und „Abspielen (mit Bild)“ im Menü eines Videos spielt es mit Bild ab."
+
+msgctxt "#30258"
+msgid "Play (with video)"
+msgstr "Abspielen (mit Bild)"
+
+msgctxt "#30259"
 msgid "Save to Watch later"
 msgstr "Zu „Später ansehen“ hinzufügen"
 
-msgctxt "#30901"
+msgctxt "#30260"
+msgid "Remove from Watch later"
+msgstr "Aus „Später ansehen“ entfernen"
+
+msgctxt "#30261"
 msgid "Saved to Watch later"
 msgstr "Zu „Später ansehen“ hinzugefügt"
 
-msgctxt "#30902"
-msgid "Sign in to use Watch later"
-msgstr "Für „Später ansehen“ bitte anmelden"
+msgctxt "#30262"
+msgid "Removed from Watch later"
+msgstr "Aus „Später ansehen“ entfernt"
 
-msgctxt "#30903"
-msgid "Couldn't save to Watch later"
-msgstr "Hinzufügen zu „Später ansehen“ fehlgeschlagen"
+msgctxt "#30263"
+msgid "Couldn't change Watch later"
+msgstr "„Später ansehen“ konnte nicht geändert werden"
 
 msgctxt "#30904"
 msgid "Like videos automatically"

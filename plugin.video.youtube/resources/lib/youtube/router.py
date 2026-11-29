@@ -32,10 +32,11 @@ from . import (
     relay,
     sponsorblock,
 )
-from .innertube import InnerTube, InnerTubeError
+from .innertube import WATCH_LATER, InnerTube, InnerTubeError
 
 BASE_URL = 'plugin://%s/' % kodi.ADDON_ID
 ROW_PAGES = 3  # pages of rows per listing at least: one page holds only three or four rows
+RELATED_PAGES = 5  # pages of related videos per listing at least: YouTube offers a few pages of 30
 ISA = 'inputstream.adaptive'
 RATE_TIMEOUT = 2  # seconds for the read of a format's index: playback waits on it
 DASH_MIME = 'application/dash+xml'
@@ -105,8 +106,8 @@ def channel_of(item):
 
 
 def video_plot(item, known, threshold):
-    """The info panel's text, laid out like Full details: channel, subscribers, age, views and likes,
-    then status, then the description."""
+    """The info panel's text: channel, subscribers, age, views and likes, then status, then the
+    description."""
     known = known or {}
     lines = [' • '.join(x for x in _plot_facts(item, known) if x), ' • '.join(_plot_status(item, threshold))]
     if known.get('d'):
@@ -197,6 +198,16 @@ def _set_details_tag(tag, info):
         tag.setGenres([info['genre']])
 
 
+def _upload_stamp(known):
+    """A video's upload time for Kodi's setDateTime: the exact time when the upload time was read, which also
+    orders a day's uploads, else noon UTC of the upload date, which shows as that day in every timezone
+    within 12 hours of UTC (midnight showed as the day before west of it)."""
+    known = known or {}
+    if known.get('u'):
+        return known['u']
+    return known['p'] + 'T12:00:00Z' if known.get('p') else ''
+
+
 def _folder_url(item):
     """Where a channel, playlist or other folder tile leads, or None for tiles that lead nowhere here.
     A playlist's page is VL<playlist id>; it opens that page whether the tile points at the page or at
@@ -229,6 +240,30 @@ def _folder_plot(item):
     if item['badges']:
         lines.append(' • '.join(item['badges']))
     return '\n'.join(lines)
+
+
+def _shelf_page(desc, shelf):
+    """(browse id, params) of the page a row opens, or None when the row only lists its own items.
+
+    Prefer the row's own full page (Library: History -> FEhistory, Liked videos -> VLLL), or the playlist
+    every item belongs to (Watch later -> VLWL)."""
+    endpoint = shelf.get('endpoint') or {}
+    # A channel's Videos / Popular videos / Playlists rows point back at the channel with a web tab's
+    # params, which the TV client ignores: it returns the channel page again. The row pages by itself.
+    same_page = endpoint.get('browse_id') == desc.get('id') and not desc.get('ctoken')
+    if endpoint.get('type') == 'browse' and endpoint.get('browse_id') and not same_page:
+        return endpoint['browse_id'], endpoint.get('params')
+    if endpoint.get('type') == 'search' and endpoint.get('query'):
+        return None  # opens its search results instead
+    playlists = {i['target'].get('playlist_id') for i in shelf['items'] if i['kind'] == 'video'}
+    if len(playlists) == 1 and None not in playlists and not is_mix(next(iter(playlists))):
+        return 'VL' + next(iter(playlists)), None
+    return None
+
+
+def _related_batch(page):
+    """A watch page's related videos (every row of them) and the token for the next page of them."""
+    return [i for s in page['shelves'] for i in s['items']], page['continuation']
 
 
 def _folder_menu(item):
@@ -437,25 +472,45 @@ def _sort_methods(items, dated):
     return methods
 
 
-def _video_menu(item, video_id, channel_id, signed_in=False):
-    """A video's context menu: play at a chosen quality or audio only, its channel, related videos, Watch
-    later, details, chapters, and rating it when signed in."""
+def audio_only():
+    """Whether the Audio only setting is on."""
+    return kodi.setting_bool('audio_only')
+
+
+def other_mode_label():
+    """The menu label for playing the other way round from the Audio only setting."""
+    return kodi.string(30258) if audio_only() else kodi.string(30240)
+
+
+def other_mode():
+    """The way to play the other way round from the Audio only setting: 'video' or 'audio'."""
+    return 'video' if audio_only() else 'audio'
+
+
+def _other_mode_entry(video_id):
+    """'Play (audio only)', or 'Play (with video)' when the Audio only setting is on."""
+    return other_mode_label(), 'RunPlugin(%s)' % url_for('play_as', v=video_id, mode=other_mode())
+
+
+def _video_menu(item, video_id, channel_id, signed_in=False, in_watch_later=False):
+    """A video's context menu: play at a chosen quality, audio only (or with video when audio only is the
+    setting), its channel, related videos, details,
+    chapters, and rating it and saving it to (or, listed there, removing it from) Watch later when signed in."""
     menu = []
     if not item.get('upcoming'):
         menu.append((kodi.string(30184), 'PlayMedia(%s)' % url_for('play', v=video_id, choose=1)))
     if not item.get('upcoming') and not item['live']:
-        menu.append((kodi.string(30240), 'PlayMedia(%s)' % url_for('play', v=video_id, audio=1)))
+        menu.append(_other_mode_entry(video_id))
     if channel_id:
         menu.append((kodi.string(30103), 'Container.Update(%s)' % url_for(
             'browse', id=channel_id, title=item['channel'])))
     menu.append((kodi.string(30104), 'Container.Update(%s)' % url_for('related', v=video_id)))
-    if not item['live']:
-        menu.append((kodi.string(30900), 'RunPlugin(%s)' % url_for('watch_later_add', v=video_id)))
-    menu.append((kodi.string(30105), 'RunPlugin(%s)' % url_for('details', v=video_id)))
     if not item['live'] and not item['short']:
         menu.append((kodi.string(30139), 'RunPlugin(%s)' % url_for('chapters', v=video_id)))
     if signed_in and not item.get('upcoming'):
         menu.append((kodi.string(30253), 'RunPlugin(%s)' % url_for('rate', v=video_id)))
+    if signed_in:
+        menu.append(_watch_later_entry(video_id, in_watch_later))
     return menu
 
 
@@ -468,6 +523,13 @@ def _main_menu_art(image):
     return art
 
 
+def _watch_later_entry(video_id, remove=False):
+    """'Save to Watch later', or 'Remove from Watch later' for a video listed in it."""
+    if remove:
+        return kodi.string(30260), 'RunPlugin(%s)' % url_for('watch_later', v=video_id, remove=1)
+    return kodi.string(30259), 'RunPlugin(%s)' % url_for('watch_later', v=video_id)
+
+
 def _device_code_message(code):
     """Where to go and what code to enter, for the sign-in dialog."""
     url = code.get('verification_url') or 'youtube.com/activate'
@@ -477,8 +539,14 @@ def _device_code_message(code):
 
 
 def url_for(route, **params):
+    """plugin://<id>/<route>/?<params>. The slash before the query matters: Kodi files a played item's
+    watched state and resume point under the URL up to the '?', with a slash added, and looks a listed
+    item up the same way but without adding one, so a video listed as .../play?v=... never shows its
+    progress or "Mark as watched"."""
     params = {k: v for k, v in params.items() if v not in (None, '')}
-    return BASE_URL + route + ('?' + urllib.parse.urlencode(params) if params else '')
+    if not params:
+        return BASE_URL + route
+    return BASE_URL + (route + '/' if route else '') + '?' + urllib.parse.urlencode(params)
 
 
 ROUTES = {
@@ -491,12 +559,13 @@ ROUTES = {
     'search/remove': 'search_remove',
     'related': 'related',
     'play': 'play',
+    'play_as': 'play_as',
     'play_playlist': 'play_playlist',
     'shorts': 'shorts',
     'details': 'details',
     'chapters': 'chapters',
-    'watch_later_add': 'watch_later_add',
     'rate': 'rate',
+    'watch_later': 'watch_later',
     'pin': 'pin',
     'unpin': 'unpin',
     'accounts': 'accounts_menu',
@@ -524,6 +593,7 @@ class Plugin(pages.Pages):
         self.dated = False  # a listed video's upload date is known, so sorting by date means something
         self.descriptions = descriptions.Descriptions()
         self.signed_in = None  # read when first needed (see _signed_in)
+        self.mode = None  # 'audio' or 'video' when a menu asked for that way (see play_as)
 
     def dispatch(self):
         name = ROUTES.get(self.route)
@@ -533,9 +603,9 @@ class Plugin(pages.Pages):
         handler = getattr(self, name)
         # When Kodi loses its navigation history (e.g. after playback) it builds a ".." path by
         # dropping the query string, e.g. plugin://.../browse/. Show the main menu instead of failing.
-        required = {'browse': 'id', 'shelf': 'src', 'page': 'ctoken', 'related': 'v', 'play': 'v',
+        required = {'browse': 'id', 'shelf': 'src', 'page': 'ctoken', 'related': 'v', 'play': 'v', 'play_as': 'v',
                     'play_playlist': 'list', 'pin': 'id', 'unpin': 'id',
-                    'chapters': 'v', 'watch_later_add': 'v', 'rate': 'v', 'maintenance': 'what'}
+                    'chapters': 'v', 'rate': 'v', 'watch_later': 'v', 'maintenance': 'what'}
         if self.route in required and not self.params.get(required[self.route]):
             kodi.log('route %s without %s, showing main menu' % (self.route, required[self.route]))
             handler = self.root
@@ -682,12 +752,13 @@ class Plugin(pages.Pages):
         except ValueError:
             return 1
 
-    def _more_pages(self, ep, items, token, batch=None):
-        """Follow the continuation until the listing holds pages_per_listing pages, so each listing
-        is longer and needs fewer Next page clicks. Returns (items, token for the page after)."""
+    def _more_pages(self, ep, items, token, batch=None, count=None):
+        """Follow the continuation until the listing holds `count` pages (pages_per_listing unless
+        given), so each listing is longer and needs fewer Next page clicks. Returns (items, token for
+        the page after)."""
         batch = batch or pages.list_batch
         seen = {i.get('id') for i in items if i.get('id')}
-        for _ in range(self._pages_per_listing() - 1):
+        for _ in range((count or self._pages_per_listing()) - 1):
             if not token:
                 break
             try:
@@ -743,10 +814,17 @@ class Plugin(pages.Pages):
         self._finish_listing(items)
 
     def related(self):
-        desc = {'ep': 'next', 'v': self.params['v']}
-        page = parser.parse_page(self.fetch(desc))
-        items = [i for s in page['shelves'] for i in s['items']]
+        """A video's related videos as one list. The watch page offers them in rows of three, a page of
+        about 30 at a time, so several pages are loaded at once; a Next page item continues from there."""
+        video_id = self.params['v']
+        token = self.params.get('ctoken')
+        desc = {'ep': 'next', 'ctoken': token} if token else {'ep': 'next', 'v': video_id}
+        items, token = _related_batch(parser.parse_page(self.fetch(desc)))
+        items, token = self._more_pages('next', items, token, batch=_related_batch,
+                                        count=max(self._pages_per_listing(), RELATED_PAGES))
         self._render_items(items)
+        if token:
+            self._add_next_url(url_for('related', v=video_id, ctoken=token, n=self._page_number() + 1))
         self._finish_listing(items)
 
     def render(self, desc, browse_id=None):
@@ -875,19 +953,17 @@ class Plugin(pages.Pages):
         tag = li.getVideoInfoTag()
         tag.setTitle(title)
         tag.setPlot('\n'.join('• ' + i['title'] for i in shelf['items'][:12]))
-        # Prefer the shelf's own full page (Library: History -> FEhistory, Liked videos -> VLLL), or the
-        # playlist every item belongs to (Watch later -> VLWL); otherwise open the shelf itself.
         endpoint = shelf.get('endpoint') or {}
-        playlists = {i['target'].get('playlist_id') for i in shelf['items'] if i['kind'] == 'video'}
-        # A channel's Videos / Popular videos / Playlists rows point back at the channel with a web tab's
-        # params, which the TV client ignores: it returns the channel page again. The row pages by itself.
-        same_page = endpoint.get('browse_id') == desc.get('id') and not desc.get('ctoken')
-        if endpoint.get('type') == 'browse' and endpoint.get('browse_id') and not same_page:
-            url = url_for('browse', id=endpoint['browse_id'], params=endpoint.get('params'), title=title)
+        page = _shelf_page(desc, shelf)
+        if page:
+            browse_id, params = page
+            url = url_for('browse', id=browse_id, params=params, title=title)
+            # A row with a page of its own (Library's Liked videos, Watch later, History) can go in the main menu,
+            # without a picture: its first video's says nothing about the row, and the menu has icons for these.
+            li.addContextMenuItems([(kodi.string(30106), 'RunPlugin(%s)' % url_for(
+                'pin', id=browse_id, params=params, title=title))])
         elif endpoint.get('type') == 'search' and endpoint.get('query'):
             url = url_for('search', q=endpoint['query'], params=endpoint.get('params'))
-        elif len(playlists) == 1 and None not in playlists and not is_mix(next(iter(playlists))):
-            url = url_for('browse', id='VL' + next(iter(playlists)), title=title)
         else:
             url = url_for('shelf', src=json.dumps(desc, sort_keys=True), i=index)
         self._add(url, li, True)
@@ -944,11 +1020,11 @@ class Plugin(pages.Pages):
         return lookup
 
     def _fetch_descriptions(self, items, hide_shorts):
-        """Read the watch pages of listed videos not read yet ('w' marks a full read). Upcoming
-        streams have nothing to read, and hidden Shorts aren't shown."""
+        """Read the watch pages (and upload dates) of listed videos not read yet. Upcoming streams have
+        nothing to read, and hidden Shorts aren't shown."""
         wanted = [video_id_of(item) for item in items
                   if item['kind'] == 'video' and not item.get('upcoming') and not (hide_shorts and item['short'])]
-        missing = [v for v in wanted if v and not (self.descriptions.get(v) or {}).get('w')]
+        missing = [v for v in wanted if v and describe.wanted(self.descriptions.get(v))]
         if missing:
             describe.fetch_all(missing, self.descriptions)
 
@@ -978,15 +1054,16 @@ class Plugin(pages.Pages):
         channel_id = item['channel_id'] or (known or {}).get('c')
         li = xbmcgui.ListItem(video_label(item), offscreen=True)
         _set_video_tag(li.getVideoInfoTag(), item, known, threshold)
-        if known and known.get('p'):
-            # The upload date (YYYY-MM-DD) is what Kodi's Date sort orders by.
-            li.setDateTime(known['p'] + 'T00:00:00Z')
+        uploaded = _upload_stamp(known)
+        if uploaded:
+            li.setDateTime(uploaded)  # what Kodi's Date sort orders by
             self.dated = True
         relay.set_art(li, {'thumb': item['thumb'], 'icon': item['thumb'],
                    'fanart': self._channel_fanart(channel_id) or item['thumb'], 'landscape': item['thumb']})
         li.setProperty('IsPlayable', 'true')
         li.setProperty('youtube.video_id', video_id)
-        li.addContextMenuItems(_video_menu(item, video_id, channel_id, self._signed_in()))
+        li.addContextMenuItems(_video_menu(item, video_id, channel_id, self._signed_in(),
+                                           self.params.get('id') == 'VL' + WATCH_LATER))
         self._add(url_for('play', v=video_id), li, False)
 
     def _add_folder_item(self, item):
@@ -1035,15 +1112,23 @@ class Plugin(pages.Pages):
         self._forget_search(self.params.get('q'))
         xbmc.executebuiltin('Container.Refresh')
 
+    def play_as(self):
+        """Play a video as audio or with video (mode=audio|video) from where it was left off. It plays the
+        listed URL, so it shares the video's resume point; the mode goes beside it (see playback)."""
+        video_id = self.params['v']
+        playback.request_mode(video_id, 'audio' if self.params.get('mode') == 'audio' else 'video')
+        xbmc.executebuiltin('PlayMedia(%s,resume)' % url_for('play', v=video_id))
+
     def play(self):
         video_id = self.params['v']
+        self.mode = playback.take_mode(video_id)
         try:
             resp, client = self.api.player(video_id)
         except (InnerTubeError, http.HTTPError) as exc:
             kodi.log('no streams for %s: %s' % (video_id, exc))
             return self._fail_resolve(_player_error_message(exc))
         live = _is_live(resp)
-        if self.params.get('audio') and not live:
+        if self._wants_audio_only(live):
             path, mime = self._audio_source(video_id, resp, client['ua'], live)
         elif self.params.get('choose'):
             path, mime = self._chosen_source(video_id, resp, client['ua'], live)
@@ -1067,6 +1152,18 @@ class Plugin(pages.Pages):
         if self.api.signed_in() and (report or rating.enabled() or kodi.setting_bool('auto_like')):
             history.publish(video_id, path, report=report, live=live)
         xbmcplugin.setResolvedUrl(self.handle, True, li)
+
+    def _wants_audio_only(self, live):
+        """Whether to play the sound only: when asked to (by a menu, or audio=1 in the URL), or by the Audio
+        only setting unless this play asked for the picture or for a quality. Live streams always play with
+        their picture."""
+        if live:
+            return False
+        if self.mode:
+            return self.mode == 'audio'
+        if self.params.get('audio'):
+            return True
+        return audio_only() and not self.params.get('video') and not self.params.get('choose')
 
     def _fail_resolve(self, message):
         self._notify(message, error=True)
@@ -1247,6 +1344,23 @@ class Plugin(pages.Pages):
         """Rate in a video's context menu."""
         rating.from_menu(self.params['v'], self.api)
 
+    def watch_later(self):
+        """Save a video to Watch later, or take it off with remove=1 (and show Watch later without it)."""
+        video_id, remove = self.params['v'], bool(self.params.get('remove'))
+        try:
+            if remove:
+                self.api.remove_from_playlist(WATCH_LATER, video_id)
+            else:
+                self.api.add_to_playlist(WATCH_LATER, video_id)
+        except (InnerTubeError, http.HTTPError) as exc:
+            kodi.log_error('could not change Watch later for %s: %s' % (video_id, exc))
+            self._notify(kodi.string(30263), error=True)
+            return
+        self._notify(kodi.string(30262 if remove else 30261))
+        kodi.Cache.prune(0)  # a cached Watch later page would still show it as it was
+        if remove:
+            xbmc.executebuiltin('Container.Refresh')
+
     def chapters(self):
         """Pick a chapter: seek to it when this video is playing, otherwise start the video there."""
         video_id = self.params['v']
@@ -1260,7 +1374,8 @@ class Plugin(pages.Pages):
             relay.set_art(li, {'thumb': chapter['thumb'], 'icon': chapter['thumb']})
             items.append(li)
         player = xbmc.Player()
-        playing = player.isPlayingVideo() and video_id in player.getPlayingFile()
+        # isPlaying, not isPlayingVideo: a video played as audio only is still this video.
+        playing = player.isPlaying() and video_id in player.getPlayingFile()
         current = player.getTime() if playing else -1
         preselect = max([i for i, c in enumerate(found) if c['start'] <= current] or [0])
         choice = xbmcgui.Dialog().select(kodi.string(30139), items, preselect=preselect,
@@ -1276,29 +1391,11 @@ class Plugin(pages.Pages):
             li.setProperty('StartOffset', '%.3f' % start)
             player.play(url_for('play', v=video_id, t='%.3f' % start), li)
 
-    def watch_later_add(self):
-        """Save a video to the account's Watch later list, then drop the cached pages so the list shows it."""
-        if not self.api.signed_in():
-            self._notify(kodi.string(30902), error=True)
-            return
-        if not self.api.add_to_watch_later(self.params['v']):
-            self._notify(kodi.string(30903), error=True)
-            return
-        maintenance.clear_cache()
-        self._notify(kodi.string(30901))
-
     def details(self):
+        """The info dialog for a channel or playlist page's header. Videos use Kodi's own Information,
+        whose list item already carries the watch page's details."""
         if self.params.get('header'):
             self._header_details(json.loads(self.params['header']))
-            return
-        video_id = self.params['v']
-        info = parser.video_details(*self._fetch_details(video_id))
-        info['video_id'] = info['video_id'] or video_id
-        li = xbmcgui.ListItem(info['title'], offscreen=True)
-        self._apply_details(li, info)
-        li.setPath(url_for('play', v=video_id))
-        li.setProperty('IsPlayable', 'true')
-        xbmcgui.Dialog().info(li)
 
     def _header_details(self, header):
         li = xbmcgui.ListItem(header['title'], offscreen=True)
@@ -1311,19 +1408,6 @@ class Plugin(pages.Pages):
         if self.params.get('list'):
             li.setPath(url_for('play_playlist', list=self.params['list']))
         xbmcgui.Dialog().info(li)
-
-    def _fetch_details(self, video_id):
-        """(player response, watch page) for a video, behind a busy dialog. The player response only
-        adds details (duration, tags), so the dialog still opens when YouTube refuses it."""
-        xbmc.executebuiltin('ActivateWindow(busydialognocancel)')
-        try:
-            try:
-                player_resp, _ = self.api.player(video_id)
-            except InnerTubeError:
-                player_resp = None
-            return player_resp or {}, self.api.watch_page(video_id)
-        finally:
-            xbmc.executebuiltin('Dialog.Close(busydialognocancel)')
 
     def tv_interface(self):
         from .tv import open_window

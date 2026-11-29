@@ -14,7 +14,6 @@ Original verhält (Ausnahme: die Mediathek, siehe unten).
 | Änderung | Einstellung (Vorgabe) |
 |---|---|
 | Deutsche Übersetzung aller Texte (`resource.language.de_de`) und deutsche Beschreibung in `addon.xml` | – |
-| „Zu ‚Später ansehen‘ hinzufügen“ im Kontextmenü von Videos, in der Ordneransicht und in der TV-Oberfläche (nicht bei Livestreams) | – |
 | Automatisches „Mag ich“: Ein Video bekommt ein „Mag ich“, sobald der eingestellte Anteil gelaufen ist oder es bis zum Ende läuft. Nur bei Anmeldung, nur für noch nicht bewertete Videos, nie bei Livestreams. Danach fragt „Video nach dem Ansehen bewerten“ des Originals nicht mehr nach | Allgemein → Konten: „Videos automatisch mit ‚Mag ich‘ bewerten“ (aus), „‚Mag ich‘ ab (% gesehen)“ (90 %) |
 | Eintrag „TV-Oberfläche“ im Hauptmenü ausblendbar | Menü: „TV-Oberfläche im Hauptmenü anzeigen“ (an) |
 | Add-on-Logo als Poster für alle Hauptmenüpunkte, für Skins wie Aeon Tajo, die neben der Liste das Poster des Ordners zeigen | Menü: „Add-on-Logo als Poster im Hauptmenü verwenden“ (aus) |

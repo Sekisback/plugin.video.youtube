@@ -17,7 +17,7 @@ def run(path, query=''):
 
 
 def test_url_for_drops_empty_params():
-    assert router.url_for('browse', id='FEtopics', params=None) == 'plugin://plugin.video.youtube/browse?id=FEtopics'
+    assert router.url_for('browse', id='FEtopics', params=None) == 'plugin://plugin.video.youtube/browse/?id=FEtopics'
 
 
 def test_route_without_required_params_shows_main_menu(monkeypatch):
@@ -73,10 +73,10 @@ def test_pinned_library_tile_keeps_its_params(monkeypatch):
     """Watch later in Library's Featured row is FEmy_youtube with params cAc=; without them it isn't Watch later."""
     monkeypatch.setattr(router.Plugin, 'guide', lambda self: guide_entries())
     menu = router._folder_menu(library_tile('Watch later', 'FEmy_youtube', 'cAc='))
-    pin_action = next(action for _, action in menu if 'pin?' in action)
+    pin_action = next(action for _, action in menu if 'pin/?' in action)
     pin_url = pin_action[len('RunPlugin('):-1]
     path, query = pin_url.split('?', 1)
-    run(path.rsplit('/', 1)[1], '?' + query).dispatch()
+    run(path.rstrip('/').rsplit('/', 1)[1], '?' + query).dispatch()
     entries, _ = run('').menu_entries()
     pinned = next(e for e in entries if e['id'] == 'FEmy_youtube')
     assert pinned['title'] == 'Watch later'
@@ -85,7 +85,7 @@ def test_pinned_library_tile_keeps_its_params(monkeypatch):
     run('')._add_menu_entry(pinned)
     url, li, folder = xbmcplugin.ITEMS[-1]
     assert folder and urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)['params'] == ['cAc=']
-    assert any('unpin?' in action for _, action in li.context_menu)
+    assert any('unpin/?' in action for _, action in li.context_menu)
 
 
 def video(video_id, watched=0, short=False):
@@ -185,6 +185,14 @@ def test_chapters_seek_when_playing_and_start_there_otherwise(monkeypatch):
     monkeypatch.setattr(xbmc.Player, 'SEEKS', [])
     run('chapters', '?v=abcdefghijk').dispatch()
     assert picks == [1] and xbmc.Player.SEEKS == [90.0]
+
+    # Playing as audio only is still playing: seek, don't start the video over.
+    monkeypatch.setattr(xbmc.Player, 'AUDIO_ONLY', True)
+    monkeypatch.setattr(xbmc.Player, 'SEEKS', [])
+    monkeypatch.setattr(xbmc.Player, 'PLAYED', [])
+    run('chapters', '?v=abcdefghijk').dispatch()
+    assert picks[-1] == 1 and xbmc.Player.SEEKS == [90.0] and xbmc.Player.PLAYED == []
+    monkeypatch.setattr(xbmc.Player, 'AUDIO_ONLY', False)
 
     monkeypatch.setattr(xbmc.Player, 'PLAYING', '')
     monkeypatch.setattr(xbmc.Player, 'PLAYED', [])
@@ -467,6 +475,24 @@ def test_untitled_row_of_videos_still_gets_a_folder(monkeypatch):
     monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
     run('browse', '?id=FEtopics').dispatch()
     assert [li.label for _, li, _ in xbmcplugin.ITEMS] == ['str30133', 'Trending', 'Gaming']
+
+
+def test_rows_with_a_page_of_their_own_can_be_pinned(monkeypatch):
+    """Library's Liked videos and Watch later rows open their own page, so they can go in the main menu;
+    a row that only lists its own items can't."""
+    def shelf(title, endpoint):
+        return {'title': title, 'items': [video(title[:11].ljust(11, 'x'))], 'continuation': None,
+                'shorts': False, 'endpoint': endpoint}
+    page = {'header': None, 'tabs': [], 'continuation': None, 'shelves': [
+        shelf('Liked videos', {'type': 'browse', 'browse_id': 'VLLL', 'params': None}),
+        shelf('Featured', None)]}
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    run('browse', '?id=FElibrary').dispatch()
+    liked, featured = (li for _, li, _ in xbmcplugin.ITEMS)
+    pin = router.url_for('pin', id='VLLL', title='Liked videos')
+    assert liked.context_menu == [('str30106', 'RunPlugin(%s)' % pin)]
+    assert featured.context_menu == []
 
 
 def playlist_items(monkeypatch, ids):
@@ -760,7 +786,7 @@ def test_play_choose_quality_of_a_live_stream_plays_one_variant(monkeypatch):
 def test_video_menu_offers_play_at_a_chosen_quality():
     from resources.lib.youtube import router
     menu = router._video_menu({'live': True, 'short': False, 'channel': 'C'}, 'abcdefghijk', None)
-    assert menu[0] == ('str30184', 'PlayMedia(plugin://plugin.video.youtube/play?v=abcdefghijk&choose=1)')
+    assert menu[0] == ('str30184', 'PlayMedia(plugin://plugin.video.youtube/play/?v=abcdefghijk&choose=1)')
     upcoming = router._video_menu({'live': False, 'short': False, 'upcoming': 'Upcoming', 'channel': 'C'},
                                   'abcdefghijk', None)
     assert all('choose=1' not in action for _, action in upcoming)
@@ -769,10 +795,12 @@ def test_video_menu_offers_play_at_a_chosen_quality():
 def test_video_listings_offer_date_duration_channel_and_watched_sorts():
     plugin = run('browse', '?id=VLPLx')
     plugin.descriptions.remember('a', 'About a', '2026-09-12', save=False)
-    items = plugin._render_items([video('a'), video('b')], browse_id='VLPLx')
+    plugin.descriptions.remember('c', 'About c', '2026-09-12', {'u': '2026-09-12T16:05:00Z', 'w': 1}, save=False)
+    items = plugin._render_items([video('a'), video('b'), video('c')], browse_id='VLPLx')
     plugin._finish_listing(items)
-    dated = [li for url, li, _ in xbmcplugin.ITEMS if url.endswith('v=a')][0]
-    assert dated.datetime == '2026-09-12T00:00:00Z'
+    dated = {url[-1]: li.datetime for url, li, _ in xbmcplugin.ITEMS if url[-1] in 'ac'}
+    # The exact upload time when it was read; else noon, so the date shows as that day west of UTC too.
+    assert dated == {'a': '2026-09-12T12:00:00Z', 'c': '2026-09-12T16:05:00Z'}
     assert xbmcplugin.SORTS == [xbmcplugin.SORT_METHOD_UNSORTED, xbmcplugin.SORT_METHOD_LABEL,
                                 xbmcplugin.SORT_METHOD_DATE, xbmcplugin.SORT_METHOD_DURATION,
                                 xbmcplugin.SORT_METHOD_STUDIO, xbmcplugin.SORT_METHOD_PLAYCOUNT]
@@ -793,10 +821,10 @@ def test_folder_only_listings_sort_by_order_or_title():
 def test_video_menu_offers_play_audio_only_except_for_live_and_upcoming():
     from resources.lib.youtube import router
     menu = router._video_menu({'live': False, 'short': False, 'channel': 'C'}, 'abcdefghijk', None)
-    assert ('str30240', 'PlayMedia(plugin://plugin.video.youtube/play?v=abcdefghijk&audio=1)') in menu
+    assert ('str30240', 'RunPlugin(plugin://plugin.video.youtube/play_as/?v=abcdefghijk&mode=audio)') in menu
     for item in ({'live': True, 'short': False, 'channel': 'C'},
                  {'live': False, 'short': False, 'upcoming': 'Upcoming', 'channel': 'C'}):
-        assert all('audio=1' not in action for _, action in router._video_menu(item, 'abcdefghijk', None))
+        assert all('play_as' not in action for _, action in router._video_menu(item, 'abcdefghijk', None))
 
 
 def test_play_audio_only_serves_a_manifest_without_video(monkeypatch):
@@ -829,55 +857,116 @@ def test_play_audio_only_of_a_live_stream_plays_it_as_usual(monkeypatch):
     assert ok and li.mime == 'application/vnd.apple.mpegurl'
 
 
-def test_video_menu_offers_watch_later_except_for_live():
+def test_audio_only_setting_swaps_the_menu_entry_for_play_with_video():
+    from resources.lib.youtube import router
+    xbmcaddon.SETTINGS['audio_only'] = True
     menu = router._video_menu({'live': False, 'short': False, 'channel': 'C'}, 'abcdefghijk', None)
-    assert ('str30900', 'RunPlugin(plugin://plugin.video.youtube/watch_later_add?v=abcdefghijk)') in menu
-    live = router._video_menu({'live': True, 'short': False, 'channel': 'C'}, 'abcdefghijk', None)
-    assert all('watch_later_add' not in action for _, action in live)
+    assert ('str30258', 'RunPlugin(plugin://plugin.video.youtube/play_as/?v=abcdefghijk&mode=video)') in menu
+    assert all('mode=audio' not in action for _, action in menu)
 
 
-class WatchLaterApi:
-    def __init__(self, signed_in=True, result=True):
-        self._signed_in, self.result, self.added = signed_in, result, []
+def test_audio_only_setting_plays_sound_unless_asked_for_the_picture(monkeypatch):
+    from test_mpd import FORMATS
 
-    def signed_in(self):
-        return self._signed_in
+    from resources.lib.youtube import http, kodi
 
-    def add_to_watch_later(self, video_id):
-        self.added.append(video_id)
-        return self.result
+    def offline(url, headers=None, **kwargs):
+        raise http.HTTPError(0, b'', url)
+    monkeypatch.setattr(http, 'request', offline)
+    monkeypatch.setitem(xbmcgui._PROPERTIES, 'youtube.port', '50152')
+    resp = {'streamingData': {'adaptiveFormats': FORMATS}, 'videoDetails': {'videoId': 'abcdefghijk', 'title': 'T'}}
+    xbmcaddon.SETTINGS['audio_only'] = True
 
+    def manifest_for(query):
+        xbmcplugin.reset()
+        plugin = run('play', query)
+        plugin.api = PlayerApi(resp)
+        plugin.play()
+        [(ok, _)] = xbmcplugin.RESOLVED
+        assert ok
+        with open(kodi.temp_file('abcdefghijk.mpd'), encoding='utf-8') as handle:
+            return handle.read()
 
-def test_watch_later_add_saves_and_clears_the_page_cache(monkeypatch):
-    from resources.lib.youtube import maintenance
-    cleared = []
-    monkeypatch.setattr(maintenance, 'clear_cache', lambda: cleared.append(True))
-    plugin = run('watch_later_add', '?v=abcdefghijk')
-    plugin.api = WatchLaterApi()
-    plugin.dispatch()
-    assert plugin.api.added == ['abcdefghijk'] and cleared == [True]
-    assert 'str30901' in str(xbmcgui.NOTIFICATIONS)
-
-
-def test_watch_later_add_needs_a_signed_in_account(monkeypatch):
-    plugin = run('watch_later_add', '?v=abcdefghijk')
-    plugin.api = WatchLaterApi(signed_in=False)
-    plugin.dispatch()
-    assert plugin.api.added == [] and 'str30902' in str(xbmcgui.NOTIFICATIONS)
+    assert 'contentType="video"' not in manifest_for('?v=abcdefghijk')
+    assert 'contentType="video"' in manifest_for('?v=abcdefghijk&video=1')
 
 
-def test_watch_later_add_reports_a_refusal(monkeypatch):
-    from resources.lib.youtube import maintenance
-    cleared = []
-    monkeypatch.setattr(maintenance, 'clear_cache', lambda: cleared.append(True))
-    plugin = run('watch_later_add', '?v=abcdefghijk')
-    plugin.api = WatchLaterApi(result=False)
-    plugin.dispatch()
-    assert cleared == [] and 'str30903' in str(xbmcgui.NOTIFICATIONS)
+def test_play_urls_put_a_slash_before_the_query():
+    """Kodi looks a listed item's watched state and resume point up by the URL up to the '?', and files
+    them under that path with a slash added: without the slash here, they never match."""
+    assert router.url_for('play', v='abcdefghijk') == 'plugin://plugin.video.youtube/play/?v=abcdefghijk'
+    assert router.url_for('tv') == 'plugin://plugin.video.youtube/tv'
+    assert router.url_for('', q='x') == 'plugin://plugin.video.youtube/?q=x'
 
 
-def test_watch_later_add_without_a_video_shows_the_main_menu(monkeypatch):
-    calls = []
-    monkeypatch.setattr(router.Plugin, 'root', lambda self: calls.append('root'))
-    run('watch_later_add').dispatch()
-    assert calls == ['root']
+def test_watch_later_is_offered_when_signed_in():
+    item = {'upcoming': None, 'live': False, 'short': False, 'channel': 'C'}
+    save = 'RunPlugin(%s)' % router.url_for('watch_later', v='abcdefghijk')
+    remove = 'RunPlugin(%s)' % router.url_for('watch_later', v='abcdefghijk', remove=1)
+    assert save not in [a for _, a in router._video_menu(item, 'abcdefghijk', None)]
+    assert router._video_menu(item, 'abcdefghijk', None, signed_in=True)[-1][1] == save
+    assert router._video_menu(item, 'abcdefghijk', None, signed_in=True, in_watch_later=True)[-1][1] == remove
+
+
+@pytest.mark.parametrize('query, action', [
+    ('?v=abcdefghijk', {'action': 'ACTION_ADD_VIDEO', 'addedVideoId': 'abcdefghijk'}),
+    ('?v=abcdefghijk&remove=1', {'action': 'ACTION_REMOVE_VIDEO_BY_VIDEO_ID', 'removedVideoId': 'abcdefghijk'}),
+])
+def test_watch_later_edits_the_wl_playlist(monkeypatch, query, action):
+    sent = []
+    monkeypatch.setattr(router.InnerTube, '_post', lambda self, endpoint, body, client, **kw: sent.append(
+        (endpoint, body)) or {})
+    run('watch_later', query).dispatch()
+    assert sent == [('browse/edit_playlist', {'playlistId': 'WL', 'actions': [action]})]
+
+
+def test_play_as_plays_the_listed_url_so_the_resume_point_is_shared(monkeypatch):
+    """Kodi keeps a resume point per play URL; audio or video, the video plays its listed URL from where it
+    was left off, and the way to play it goes beside it."""
+    from resources.lib.youtube import playback
+    played = []
+    monkeypatch.setattr(xbmc, 'executebuiltin', played.append)
+    run('play_as', '?v=abcdefghijk&mode=audio').dispatch()
+    assert played == ['PlayMedia(%s,resume)' % router.url_for('play', v='abcdefghijk')]
+    assert playback.take_mode('bcdefghijkl') is None  # asked for another video: not this one's
+    playback.request_mode('abcdefghijk', 'audio')
+    assert playback.take_mode('abcdefghijk') == 'audio' and playback.take_mode('abcdefghijk') is None
+
+
+def test_a_mode_asked_for_by_a_menu_decides_how_the_listed_url_plays(monkeypatch):
+    from test_mpd import FORMATS
+
+    from resources.lib.youtube import http, kodi, playback
+    def offline(url, headers=None, **kwargs):
+        raise http.HTTPError(0, b'', url)
+    monkeypatch.setattr(http, 'request', offline)
+    monkeypatch.setitem(xbmcgui._PROPERTIES, 'youtube.port', '50152')
+    resp = {'streamingData': {'adaptiveFormats': FORMATS}, 'videoDetails': {'videoId': 'abcdefghijk', 'title': 'T'}}
+    playback.request_mode('abcdefghijk', 'audio')
+    plugin = run('play', '?v=abcdefghijk')
+    plugin.api = PlayerApi(resp)
+    plugin.play()
+    with open(kodi.temp_file('abcdefghijk.mpd'), encoding='utf-8') as handle:
+        assert 'contentType="video"' not in handle.read()
+
+
+def test_related_videos_load_several_pages_as_one_list(monkeypatch):
+    """The watch page offers related videos in rows of three, about 30 a page; one listing holds
+    RELATED_PAGES pages and continues with Next page."""
+    def watch_page(number):
+        rows = [{'title': '', 'items': [video('%02d%02dxxxxxxx' % (number, row * 3 + n)) for n in range(3)],
+                 'continuation': None, 'shorts': False, 'endpoint': None} for row in range(2)]
+        return {'header': None, 'tabs': [], 'shelves': rows, 'continuation': 'T%d' % (number + 1)}
+    fetched = []
+
+    def fetch(self, desc, use_cache=True):
+        fetched.append(desc)
+        return desc
+    monkeypatch.setattr(router.Plugin, 'fetch', fetch)
+    monkeypatch.setattr(parser, 'parse_page', lambda desc: watch_page(int(desc.get('ctoken', 'T1')[1:])))
+    run('related', '?v=abcdefghijk').dispatch()
+    assert fetched[0] == {'ep': 'next', 'v': 'abcdefghijk'}
+    assert [d.get('ctoken') for d in fetched[1:]] == ['T2', 'T3', 'T4', 'T5']
+    urls = [u for u, _, _ in xbmcplugin.ITEMS]
+    assert sum('/play/' in u for u in urls) == 6 * router.RELATED_PAGES
+    assert urls[-1] == router.url_for('related', v='abcdefghijk', ctoken='T6', n=2)
