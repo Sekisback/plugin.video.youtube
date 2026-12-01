@@ -13,7 +13,7 @@ import urllib.parse
 import xbmc
 import xbmcgui
 
-from . import auth, http, innertube, kodi, rating
+from . import auth, http, innertube, kodi, pages, rating
 
 PROPERTY = 'youtube.tracking'
 INTERVAL = 30
@@ -101,16 +101,51 @@ def _send(url, ua):
     thread.start()
 
 
-def publish(video_id, path, report=True, live=False):
-    """From the plugin: tell the service which video it is about to play, and whether to report it to
-    history (the service also follows it to ask for a rating, or like it, once it stops)."""
-    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'video_id': video_id, 'path': path,
-                                                            'report': report, 'live': live}))
+def publish(video_id, path, report=True, watch_later=False, live=False):
+    """From the plugin: tell the service which video it is about to play, whether to report it to
+    history, and whether to take it off Watch later once watched (watchlater.how: played from Watch later,
+    or to be looked up there first). The service also follows it to ask for a rating, or like it, once it
+    stops."""
+    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'video_id': video_id, 'path': path, 'report': report,
+                                                            'watch_later': watch_later, 'live': live}))
 
 
 def _account_stats(video_id):
     resp = innertube.InnerTube(priority=http.BACKGROUND).player_tracking(video_id)
-    return tracking_info(resp, innertube.TV['ua'])
+    info = tracking_info(resp, innertube.TV['ua'])
+    if info is None:
+        kodi.log('no history stats for %s: the TV player gave %s' % (video_id, refusal(resp)))
+    return info
+
+
+def refusal(player_resp):
+    """Why a player response came without stats URLs: its playability status and YouTube's reason. The
+    stats URLs carry the account (in their vm parameter), so no other response can stand in for them."""
+    status = (player_resp or {}).get('playabilityStatus', {})
+    return '%s (%s)' % (status.get('status'), innertube.unplayable_reason(status))
+
+
+class Progress:
+    """How far the claimed video got, to tell once it stops whether it was watched."""
+
+    def __init__(self, length=0.0, position=None):
+        self.length = length or 0.0
+        self.position = position or 0.0
+        self.ended = False  # played to the end
+
+    def at(self, position):
+        if position is not None:
+            self.position = position
+
+    def watched(self):
+        """Played to the end, or past the watched percentage (as listings mark videos watched)."""
+        return self.reached(pages.watched_threshold())
+
+    def reached(self, percent):
+        """Played to the end, or past this percentage."""
+        if self.ended:
+            return True
+        return bool(self.length) and self.position * 100.0 / self.length >= percent
 
 
 def _like(video_id):
@@ -126,16 +161,19 @@ def _like(video_id):
 class Tracker(xbmc.Player):
     """Lives in the service; watches Kodi's player for videos the plugin started."""
 
-    def __init__(self, stats=None, stopped=None, like=None):
+    def __init__(self, stats=None, stopped=None, watched=None, like=None):
         xbmc.Player.__init__(self)
         self.session = None
         self.paused = False
         self.playing = None  # the claimed playback, so a late answer for an old one is dropped
         self.stats = stats or _account_stats
         self.stopped = stopped  # stopped(video_id) once a claimed video stops (see rating.after_playback)
+        # watched(video_id, watch_later) once a claimed video published with watch_later stops watched,
+        # with that value (see watchlater.after_watching)
+        self.watched = watched
         self.like = like or _like
         self.liked = None  # the video last liked, so it's liked once
-        self.progress = 0.0  # share of the claimed video last seen played, for a like when it stops
+        self.progress = Progress()
 
     def _claim(self):
         window = xbmcgui.Window(10000)
@@ -161,6 +199,12 @@ class Tracker(xbmc.Player):
         except RuntimeError:
             return None
 
+    def _total_time(self):
+        try:
+            return self.getTotalTime()
+        except RuntimeError:
+            return 0.0
+
     def onAVStarted(self):  # noqa: N802 (Kodi API)
         claimed = self._claim()
         if not claimed and self.playing and self._is_playing(self.playing):
@@ -170,8 +214,8 @@ class Tracker(xbmc.Player):
         # Moving on to the next video of a playlist may not end the last one first.
         self._end_claimed()
         self.paused = False
-        self.progress = 0.0
         self.playing = claimed
+        self.progress = Progress(self._total_time(), self._time())
         if claimed and claimed.get('report', True):
             thread = threading.Thread(target=self._begin, args=(claimed, self._time() or 0.0),
                                       name='youtube-history')
@@ -207,39 +251,38 @@ class Tracker(xbmc.Player):
         self._end_claimed()
 
     def onPlayBackEnded(self):  # noqa: N802
-        self._end_claimed(ended=True)
+        self.progress.ended = True
+        self._end_claimed()
 
     def onPlayBackError(self):  # noqa: N802
         self.finish()
 
-    def _end_claimed(self, ended=False):
+    def _end_claimed(self):
         """Close the report of the video that was playing, like it when that's due, and otherwise tell the
         listener it stopped (an automatic like is its rating, so there's nothing left to ask)."""
         claimed = self.playing
-        self._maybe_like(ended)
+        self._maybe_like()
         self.finish()
         if claimed and self.stopped and claimed['video_id'] != self.liked:
             self.stopped(claimed['video_id'])
+        if claimed and claimed.get('watch_later') and self.watched and self.progress.watched():
+            self.watched(claimed['video_id'], claimed['watch_later'])
 
     def tick(self):
-        if self.session and not self.paused and self.isPlaying():
-            self.session.update(self._time())
-        if self.playing:
-            try:
-                total = self.getTotalTime()
-                if total > 0:
-                    self.progress = self.getTime() / total
-            except RuntimeError:
-                pass
+        if self.playing and not self.paused and self.isPlaying():
+            position = self._time()
+            self.progress.at(position)
+            if self.session:
+                self.session.update(position)
             self._maybe_like()
 
-    def _maybe_like(self, ended=False):
+    def _maybe_like(self):
         """Like the claimed video once auto_like_percent of it has played, or it played to the end."""
         claimed = self.playing
         if (not claimed or claimed.get('live') or claimed['video_id'] == self.liked
                 or not kodi.setting_bool('auto_like')):
             return
-        if not ended and self.progress * 100 < kodi.setting_int('auto_like_percent'):
+        if not self.progress.reached(kodi.setting_int('auto_like_percent')):
             return
         self.liked = claimed['video_id']
         thread = threading.Thread(target=self.like, args=(claimed['video_id'],), name='youtube-like')

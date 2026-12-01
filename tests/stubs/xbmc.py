@@ -16,8 +16,27 @@ def getLanguage(fmt=ENGLISH_NAME, region=False):  # noqa: N802 (Kodi API name)
     return 'en-gb' if region else 'en'
 
 
+INFO_LABELS = {}
+
+
+def getInfoLabel(label):  # noqa: N802
+    return INFO_LABELS.get(label, '')
+
+
 def executebuiltin(command, wait=False):
     BUILTINS.append(command)
+
+
+RPC = []  # the JSON-RPC requests sent, decoded
+# method -> result to answer with: Kodi's own players only, unless a test adds some
+RPC_REPLIES = {'Player.GetPlayers': [{'name': 'VideoPlayer', 'type': 'video', 'playsvideo': True}]}
+
+
+def executeJSONRPC(request):  # noqa: N802
+    import json
+    call = json.loads(request)
+    RPC.append(call)
+    return json.dumps({'jsonrpc': '2.0', 'id': call.get('id'), 'result': RPC_REPLIES.get(call['method'], 'OK')})
 
 
 CONDITIONS = {'Window.IsMedia': True}  # browsed in the Videos window unless a test says otherwise
@@ -61,7 +80,7 @@ class Player:
     PLAYING = ''  # file the stub reports as playing
     AUDIO_ONLY = False  # playing sound without video, as an audio-only manifest does
     TIME = 0.0
-    TOTAL = 0.0  # length the stub reports for what's playing
+    TOTAL = 0.0
     SEEKS = []
     PLAYED = []
     START_POSITIONS = []
