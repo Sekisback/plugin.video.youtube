@@ -19,6 +19,7 @@ env:
   BRANCH: kodi-de
   LABEL: upstream-abgleich
   GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}  # sonst nimmt gh wegen des Remotes upstream das Original
 
 jobs:
   sync:
