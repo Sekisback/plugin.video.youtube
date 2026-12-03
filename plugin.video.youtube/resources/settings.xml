@@ -130,6 +130,11 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="open_tv_on_launch" type="boolean" label="30309" help="30310">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
                 <setting id="library_sections" type="boolean" label="30911" help="30912">
                     <level>0</level>
                     <default>true</default>

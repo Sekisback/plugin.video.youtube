@@ -428,6 +428,44 @@ def test_tv_interface_run_from_the_menu_leaves_the_window_alone(monkeypatch):
     assert order == ['window']
 
 
+def opened_windows(monkeypatch, route, setting, media_window=True):
+    """Dispatch a route with the launch setting and say whether the TV interface opened."""
+    import xbmc
+
+    from resources.lib.youtube import tv
+
+    opened = []
+    xbmcaddon.SETTINGS['open_tv_on_launch'] = setting
+    monkeypatch.setitem(xbmc.CONDITIONS, 'Window.IsMedia', media_window)
+    monkeypatch.setattr(xbmc, 'executebuiltin', lambda command, wait=False: None)
+    monkeypatch.setattr(tv, 'open_window', lambda: opened.append(True))
+    monkeypatch.setattr(router.Plugin, 'guide', lambda self: guide_entries())
+    run(route).dispatch()
+    return bool(opened)
+
+
+def test_launching_the_addon_opens_the_tv_interface_when_set(monkeypatch):
+    assert opened_windows(monkeypatch, '', True)
+    assert not [item for item in xbmcplugin.ITEMS if item[0] != router.url_for('tv')]
+
+
+def test_launching_the_addon_lists_the_menu_by_default(monkeypatch):
+    assert not opened_windows(monkeypatch, '', False)
+    assert xbmcplugin.ITEMS
+
+
+def test_menu_read_from_outside_a_media_window_is_still_listed(monkeypatch):
+    """A widget or a skin's shortcut picker needs the items, not a window."""
+    assert not opened_windows(monkeypatch, '', True, media_window=False)
+    assert xbmcplugin.ITEMS
+
+
+def test_fallback_to_the_main_menu_does_not_open_the_tv_interface(monkeypatch):
+    """After playback Kodi may ask for a route without its query; the menu is shown in its place."""
+    assert not opened_windows(monkeypatch, 'browse/', True)
+    assert xbmcplugin.ITEMS
+
+
 def test_empty_page_shows_youtubes_own_message(monkeypatch):
     import xbmcgui
 
@@ -654,6 +692,7 @@ def test_play_serves_a_dash_manifest(monkeypatch):
     resp = {'streamingData': {'adaptiveFormats': FORMATS}, 'videoDetails': {'videoId': 'abcdefghijk', 'title': 'T'}}
     ok, li = play(PlayerApi(resp), monkeypatch)
     assert ok and li.path == 'http://127.0.0.1:50152/mpd/abcdefghijk.mpd'
+    assert li.label == 'T' and li.tag.getTitle() == 'T'  # not "play" when played by its URL
     assert li.mime == 'application/dash+xml'
     assert li.properties['inputstream.adaptive.stream_headers'] == 'User-Agent=Test%20UA/1.0'
     assert 'inputstream.adaptive.play_timeshift_buffer' not in li.properties
@@ -1236,6 +1275,25 @@ def test_videos_from_watch_later_play_flagged_for_removal_once_watched(monkeypat
     router.Plugin(['plugin://plugin.video.youtube/play_playlist', '1', '?list=WL']).dispatch()
     queue = [url for url, _ in xbmc.Player.PLAYED[-1].items]
     assert queue == [router.url_for('play', v=v, wl=1) for v in 'ab']
+
+
+@pytest.mark.parametrize('route, query, entry', [
+    ('page', '?ep=browse&ctoken=T2&bid=VLWL', None),  # Watch later's Next page
+    ('shelf', '?src=%7B%22ep%22%3A+%22browse%22%2C+%22id%22%3A+%22FElibrary%22%7D&i=0', 'WL'),  # Library's row
+])
+def test_watch_later_videos_offer_removal_past_its_first_page(monkeypatch, route, query, entry):
+    item = video('aaaaaaaaaaa')
+    if entry:
+        item['playlist_entry'] = {'playlist_id': entry, 'set_video_id': 'ABC123'}
+    page = {'header': None, 'tabs': [], 'continuation': None, 'shelves': [
+        {'title': 'Watch later', 'items': [item], 'continuation': None, 'shorts': False, 'endpoint': None}]}
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    monkeypatch.setattr(router.InnerTube, 'signed_in', lambda self: True)
+    run(route, query).dispatch()
+    url, li, _ = xbmcplugin.ITEMS[-1]
+    assert url == router.url_for('play', v='aaaaaaaaaaa', wl=1)
+    assert router.watch_later_entry('aaaaaaaaaaa', remove=True) in li.context_menu
 
 
 @pytest.mark.parametrize('setting, anywhere, flagged, expected', [

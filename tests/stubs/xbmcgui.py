@@ -25,6 +25,7 @@ class InfoTagVideo:
 class ListItem:
     def __init__(self, label='', label2='', path='', offscreen=False):
         self.label = label
+        self.label2 = label2
         self.path = path
         self.art = {}
         self.properties = {}
@@ -33,6 +34,12 @@ class ListItem:
         self.has_video_tag = False  # Kodi only gives the item a video info tag once it is asked for
         self.mime = None
         self.datetime = ''
+
+    def setLabel(self, label):  # noqa: N802 (Kodi API name)
+        self.label = label
+
+    def getLabel(self):  # noqa: N802
+        return self.label
 
     def setLabel2(self, label):  # noqa: N802 (Kodi API name)
         self.label2 = label

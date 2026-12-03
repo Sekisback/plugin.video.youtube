@@ -4,7 +4,7 @@ import pytest
 import xbmc
 import xbmcgui
 
-from resources.lib.youtube import history
+from resources.lib.youtube import history, innertube
 
 PLAYBACK = 'https://s.youtube.com/api/stats/playback?docid=abcdefghijk&ei=E'
 WATCHTIME = 'https://s.youtube.com/api/stats/watchtime?docid=abcdefghijk&ei=E'
@@ -277,3 +277,21 @@ def test_streams_starting_again_keep_the_progress_for_auto_like(monkeypatch):
     assert tracker.playing['video_id'] == 'abcdefghijk' and tracker.progress.position == 200.0
     tracker.onPlayBackEnded()
     assert liked == ['abcdefghijk']
+
+
+def test_stats_addresses_are_asked_for_and_reported_as_the_history_client(monkeypatch):
+    asked = []
+
+    def post(self, endpoint, body, client, *args, **kwargs):
+        asked.append((endpoint, body['videoId'], client))
+        return resp()
+    monkeypatch.setattr(innertube.InnerTube, '_post', post)
+    info = history._account_stats('abcdefghijk')
+    (endpoint, video_id, client), = asked
+    assert (endpoint, video_id) == ('player', 'abcdefghijk')
+    assert client['context']['clientName'] == 'TVHTML5' and client['context']['clientVersion'] == '5.20260707'
+    assert client['context']['deviceMake'] == 'Samsung' and 'Tizen' in client['ua']
+    assert innertube._client_headers(client)['X-YouTube-Client-Version'] == '5.20260707'
+    assert info['ua'] == client['ua']
+    # every other TV request stays as it was
+    assert innertube.TV['context']['clientVersion'].startswith('7.') and 'deviceMake' not in innertube.TV['context']

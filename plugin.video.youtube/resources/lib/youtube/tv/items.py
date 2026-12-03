@@ -10,6 +10,7 @@ from .. import icons, kodi, relay, router
 LIVE_COLOR = 'FFD6304A'
 BADGE_COLOR = 'E6000000'
 ICONS = os.path.join(kodi.ADDON_PATH, 'resources', 'tv', 'media')
+NOW_PLAYING = 'now_playing'  # the rail's first entry while one of the add-on's videos plays
 
 # Guide entries by id, then by words in their icon type -> rail icon.
 ICON_BY_ID = {'search': 'search', 'shorts': 'shorts', 'FEwhat_to_watch': 'home', 'FEtopics': 'home',
@@ -46,10 +47,16 @@ def rail_icon(entry):
     return icon(name)
 
 
+def now_playing_entry():
+    return {'id': NOW_PLAYING, 'title': kodi.string(30308), 'target': {'type': NOW_PLAYING}, 'thumb': ''}
+
+
 def rail_item(entry):
     li = xbmcgui.ListItem(entry['title'], offscreen=True)
     thumb = entry.get('thumb')
-    if thumb and (entry.get('pinned') or entry.get('channel')):
+    if entry['id'] == NOW_PLAYING:
+        li.setProperty('wave', '1')  # the layout draws moving bars for it instead of a picture
+    elif thumb and (entry.get('pinned') or entry.get('channel')):
         relay.set_art(li, {'icon': thumb})
         li.setProperty('round', '1')
     else:
@@ -68,7 +75,7 @@ def video_tile(item, known, threshold, fanart=''):
     known = known or {}
     meta = [item['channel']]
     if item['views']:
-        meta.append('%s %s' % (short_count(item['views']), 'watching' if item['live'] else 'views'))
+        meta.append(kodi.formatted(30304 if item['live'] else 30303, short_count(item['views'])))
     if item['published']:
         meta.append(item['published'])
     li.setLabel2(' • '.join(m for m in meta if m))
@@ -99,7 +106,9 @@ def folder_tile(item, avatar=False, fanart=''):
     if avatar or item['kind'] == 'channel' or (item['target'].get('browse_id') or '').startswith('UC'):
         li.setProperty('round', '1')
     elif item['kind'] == 'playlist':
-        li.setProperty('badge', kodi.string(30169))
+        # A Mix plays at once where a playlist opens its page (the window tells them apart the same way).
+        playlist_id = item['target'].get('playlist_id') or (item['target'].get('browse_id') or '')[2:] or item.get('id')
+        li.setProperty('badge', kodi.string(30306 if router.is_mix(playlist_id) else 30169))
         li.setProperty('badge_color', BADGE_COLOR)
     return li
 

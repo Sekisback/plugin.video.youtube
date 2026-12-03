@@ -1,4 +1,6 @@
+import pytest
 import xbmcaddon
+import xbmcgui
 
 from resources.lib.youtube import parser
 from resources.lib.youtube.tv import items, model, skin
@@ -103,6 +105,23 @@ def test_pick_fonts_by_size_and_weight():
     assert skin.pick_fonts([])['rail'] == 'font13'
 
 
+def test_pick_fonts_prefers_skin_named_fonts():
+    fonts = [('font13', 30, False, False), ('font52_title', 52, True, False),
+             ('youtube_hero_title', 50, True, False), ('YouTube_Rail', 30, False, False)]
+    picked = skin.pick_fonts(fonts)
+    assert picked['hero_title'] == 'youtube_hero_title'
+    assert picked['rail'] == 'YouTube_Rail'
+    assert picked['tile_title'] == 'font13'  # unnamed roles still guess, never from youtube_ fonts
+    assert picked['badge'] == 'font13'
+
+
+def test_read_fonts_keeps_skin_named_fonts(tmp_path):
+    font_xml = tmp_path / 'Font.xml'
+    font_xml.write_text('<fonts><fontset id="A"><font><name>youtube_badge</name><filename>NotoCJK-Light.ttf'
+                        '</filename><size>20</size></font></fontset></fonts>')
+    assert skin.read_fonts(str(font_xml), 'A', 1080) == [('youtube_badge', 20.0, False, False)]
+
+
 def test_read_fonts_scales_and_skips(tmp_path):
     font_xml = tmp_path / 'Font.xml'
     font_xml.write_text('''<fonts><fontset id="Other"><font><name>x</name><filename>a.ttf</filename><size>9</size>
@@ -123,8 +142,9 @@ def test_render_fills_template():
     assert xml == '<window><controls><texture>C:/addon/media/white.png</texture><font>font30</font></controls></window>'
 
 
-def test_video_tile_badges_and_meta():
+def test_video_tile_badges_and_meta(english):
     xbmcaddon.STRINGS.clear()
+    english(30303, 30304, 30305)
     item = video('a', watched=40)
     item.update(channel='Blender', views=1234567, published='2 weeks ago', duration=635)
     li = items.video_tile(item, None, 80)
@@ -340,5 +360,271 @@ def test_window_plays_videos_on_watch_later_flagged_for_removal(monkeypatch):
     win._play(video('aaaaaaaaaaa'))
     win.stack = [model.Screen({'ep': 'browse', 'id': 'FEsubscriptions'}, 'Subscriptions', lambda desc: page([]))]
     win._play(video('bbbbbbbbbbb'))
+    win._play(dict(video('ccccccccccc'), playlist_entry={'playlist_id': 'WL', 'set_video_id': 'ABC'}))
     assert builtins == ['PlayMedia(%s)' % router.url_for('play', v='aaaaaaaaaaa', wl=1),
-                        'PlayMedia(%s)' % router.url_for('play', v='bbbbbbbbbbb')]
+                        'PlayMedia(%s)' % router.url_for('play', v='bbbbbbbbbbb'),
+                        'PlayMedia(%s)' % router.url_for('play', v='ccccccccccc', wl=1)]
+
+
+def test_window_offers_remove_from_watch_later_for_its_videos(monkeypatch):
+    """Like any playlist: a Watch later tile, wherever it shows, is taken off in place."""
+    from resources.lib.youtube import kodi
+    from resources.lib.youtube.tv import window
+
+    removed = []
+    monkeypatch.setattr(window.TVWindow, '_remove_from_watch_later', lambda self, video_id: removed.append(video_id))
+    win = window.TVWindow()
+
+    def offered(page_id, item):
+        win.stack = [model.Screen({'ep': 'browse', 'id': page_id}, '', lambda desc: page([]))]
+        label, action = win._watch_later_choice(item, model.video_id_of(item))
+        if label == kodi.string(30260):
+            action()
+        return label
+
+    # On Watch later's own page, its tiles carry the WL playlist entry and play within WL.
+    listed = video('aaaaaaaaaaa')
+    listed['target']['playlist_id'] = 'WL'
+    listed['playlist_entry'] = {'playlist_id': 'WL', 'set_video_id': 'ABC'}
+    assert offered('VLWL', listed) == kodi.string(30260)
+    # In the Library's Watch later row they only play within WL.
+    in_row = video('bbbbbbbbbbb')
+    in_row['target']['playlist_id'] = 'WL'
+    assert offered('FElibrary', in_row) == kodi.string(30260)
+    # Anywhere else a video is saved instead.
+    assert offered('FElibrary', video('ccccccccccc')) == kodi.string(30259)
+    assert removed == ['aaaaaaaaaaa', 'bbbbbbbbbbb']
+
+
+@pytest.mark.parametrize('target, item_id, label', [
+    ({'type': 'video', 'video_id': 'abcdefghijk', 'playlist_id': 'RDabcdefghijk'}, None, 'Mix'),
+    ({'type': 'browse', 'browse_id': 'VLRDabcdefghijk'}, None, 'Mix'),
+    ({'type': 'video', 'video_id': 'abcdefghijk'}, 'RDabcdefghijk', 'Mix'),
+    ({'type': 'browse', 'browse_id': 'VLPLabc'}, 'PLabc', 'Playlist'),
+    ({'type': 'video', 'video_id': 'abcdefghijk', 'playlist_id': 'PLabc'}, None, 'Playlist'),
+])
+def test_a_mix_tile_says_mix(english, monkeypatch, target, item_id, label):
+    english(30169, 30306)
+    badges = {}
+    monkeypatch.setattr(xbmcgui.ListItem, 'setProperty', lambda self, key, value: badges.__setitem__(key, value))
+    tile = parser._item_base('playlist', 'A list', '', target)
+    tile['id'] = item_id
+    items.folder_tile(tile)
+    assert badges['badge'] == label
+
+
+class _Rail:
+    """Kodi's rail list: what is in it and which entry is selected."""
+
+    def __init__(self):
+        self.items = []
+        self.selected = 0
+
+    def reset(self):
+        self.items = []
+
+    def addItem(self, item):  # noqa: N802
+        self.items.append(item)
+
+    def selectItem(self, position):  # noqa: N802
+        self.selected = position
+
+    def getSelectedPosition(self):  # noqa: N802
+        return self.selected
+
+
+def _rail_window(monkeypatch, focus=200):
+    from resources.lib.youtube.tv import window
+
+    win = window.TVWindow()
+    rail = _Rail()
+    win.entries = [{'id': i, 'title': title, 'target': {'type': 'browse', 'browse_id': i}, 'thumb': ''}
+                   for i, title in (('FEwhat_to_watch', 'Home'), ('FEsubscriptions', 'Subs'))]
+    win.current_entry = 'FEsubscriptions'
+    monkeypatch.setattr(win, 'getControl', lambda control_id: rail, raising=False)
+    monkeypatch.setattr(win, 'getFocusId', lambda: focus, raising=False)
+    return win, rail
+
+
+def _plays(monkeypatch, playing):
+    import xbmc
+
+    monkeypatch.setattr(xbmc.Player, 'PLAYING', playing)
+
+
+YOUTUBE_FILE = 'http://127.0.0.1:61152/mpd/aaaaaaaaaaa.mpd'
+
+
+def test_rail_starts_with_now_playing_only_while_a_video_of_the_add_on_plays(monkeypatch):
+    win, rail = _rail_window(monkeypatch)
+    win._fill_rail()
+    assert [i.label for i in rail.items] == ['Home', 'Subs']
+    _plays(monkeypatch, YOUTUBE_FILE)
+    win._show_now_playing()
+    assert [i.label for i in rail.items] == ['str30308', 'Home', 'Subs']
+    assert rail.items[0].getProperty('wave') == '1' and not rail.items[1].getProperty('wave')
+    _plays(monkeypatch, 'smb://nas/film.mkv')  # something that isn't the add-on's
+    win._show_now_playing()
+    assert [i.label for i in rail.items] == ['Home', 'Subs']
+
+
+def test_rail_now_playing_counts_a_video_played_as_audio_only(monkeypatch):
+    import xbmc
+
+    win, rail = _rail_window(monkeypatch)
+    _plays(monkeypatch, YOUTUBE_FILE)
+    monkeypatch.setattr(xbmc.Player, 'AUDIO_ONLY', True)
+    win._show_now_playing()
+    assert rail.items[0].label == 'str30308'
+
+
+def test_rail_now_playing_follows_the_player_events(monkeypatch):
+    win, rail = _rail_window(monkeypatch)
+    _plays(monkeypatch, YOUTUBE_FILE)
+    win.watcher.onAVStarted()
+    assert rail.items[0].label == 'str30308'
+    _plays(monkeypatch, '')
+    win.watcher.onPlayBackStopped()
+    assert [i.label for i in rail.items] == ['Home', 'Subs']
+
+
+def test_rail_now_playing_waits_for_the_window_when_it_is_not_on_screen(monkeypatch):
+    win, rail = _rail_window(monkeypatch)
+
+    def gone(control_id):
+        raise RuntimeError('Non-Existent Control')
+    monkeypatch.setattr(win, 'getControl', gone, raising=False)
+    _plays(monkeypatch, YOUTUBE_FILE)
+    win._show_now_playing()  # full screen video: the window is not shown, the callback must not fail
+    monkeypatch.setattr(win, 'getControl', lambda control_id: rail, raising=False)
+    win._fill_rail()  # it is built again when the viewer comes back
+    assert rail.items[0].label == 'str30308'
+
+
+def test_rail_keeps_the_viewers_place_when_the_entry_comes_and_goes(monkeypatch):
+    win, rail = _rail_window(monkeypatch, focus=100)
+    win._fill_rail()
+    rail.selected = 0  # the viewer is on Home, though Subs is the page shown
+    _plays(monkeypatch, YOUTUBE_FILE)
+    win._show_now_playing()
+    assert rail.items[rail.selected].label == 'Home'
+    _plays(monkeypatch, '')
+    win._show_now_playing()
+    assert rail.items[rail.selected].label == 'Home'
+
+
+def test_rail_opens_on_the_page_shown_when_the_viewer_is_on_the_rows(monkeypatch):
+    win, rail = _rail_window(monkeypatch, focus=200)
+    win._fill_rail()
+    _plays(monkeypatch, YOUTUBE_FILE)
+    win._show_now_playing()
+    assert rail.items[rail.selected].label == 'Subs'  # the page shown, now one place further down
+
+
+def test_rail_click_on_now_playing_brings_the_video_to_the_front(monkeypatch):
+    import xbmc
+
+    builtins = []
+    monkeypatch.setattr(xbmc, 'executebuiltin', lambda command, wait=False: builtins.append(command))
+    win, rail = _rail_window(monkeypatch)
+    _plays(monkeypatch, YOUTUBE_FILE)
+    win._show_now_playing()
+    rail.selected = 0
+    win.onClick(100)
+    monkeypatch.setattr(xbmc.Player, 'AUDIO_ONLY', True)
+    win.onClick(100)
+    assert builtins == ['ActivateWindow(fullscreenvideo)', 'ActivateWindow(visualisation)']
+
+
+def test_rail_click_still_opens_the_entry_under_the_cursor_with_now_playing_first(monkeypatch):
+    win, rail = _rail_window(monkeypatch)
+    opened = []
+    monkeypatch.setattr(win, '_open_entry', lambda entry: opened.append(entry['id']))
+    _plays(monkeypatch, YOUTUBE_FILE)
+    win._show_now_playing()
+    rail.selected = 2  # Subs, now third
+    win.onClick(100)
+    assert opened == ['FEsubscriptions']
+
+
+def test_rail_now_playing_is_drawn_as_moving_bars():
+    import os
+    import xml.etree.ElementTree as ET
+
+    path = os.path.join(os.path.dirname(skin.__file__), '..', '..', '..', 'tv', 'youtube-tv.xml')
+    with open(path) as f:
+        xml = skin.render(f.read(), {}, '/media', '/icon.png')
+    root = ET.fromstring(xml)  # both layouts of the rail carry the bars through the shared snippet
+    layouts = [root.find(".//control[@id='100']/itemlayout"), root.find(".//control[@id='100']/focusedlayout")]
+    for layout in layouts:
+        wave = 'String.IsEqual(ListItem.Property(wave),1)'
+        group = next(g for g in layout.iter('control') if g.findtext('visible') == wave)
+        bars = group.findall('control')
+        assert len(bars) >= 3
+        for bar in bars:
+            animation = bar.find('animation')
+            assert animation.get('effect') == 'zoom' and animation.get('pulse') == 'true'
+            assert animation.text == 'Conditional'
+    assert len({bar.find('animation').get('time') for bar in bars}) > 1  # out of step, so they look like sound
+
+
+def test_rail_item_of_now_playing_has_no_picture():
+    li = items.rail_item(items.now_playing_entry())
+    assert li.getProperty('wave') == '1' and not li.art
+
+
+def test_rail_scrolls_the_label_of_the_focused_entry_when_it_does_not_fit():
+    import os
+    import xml.etree.ElementTree as ET
+
+    path = os.path.join(os.path.dirname(skin.__file__), '..', '..', '..', 'tv', 'youtube-tv.xml')
+    with open(path) as f:
+        xml = skin.render(f.read(), {}, '/media', '/icon.png')
+    layout = ET.fromstring(xml).find(".//control[@id='100']/focusedlayout")
+    label = next(c for c in layout.iter('control') if c.get('type') == 'label')
+    assert label.findtext('scroll') == 'true'  # "Now playing" and long channel names are wider than the rail
+
+
+def test_only_labels_of_a_focused_list_scroll():
+    import os
+    import xml.etree.ElementTree as ET
+
+    path = os.path.join(os.path.dirname(skin.__file__), '..', '..', '..', 'tv', 'youtube-tv.xml')
+    with open(path) as f:
+        root = ET.fromstring(skin.render(f.read(), {}, '/media', '/icon.png'))
+    scrolling = [c for c in root.iter('control') if c.findtext('scroll') == 'true']
+    assert scrolling and all(c.findtext('visible', '').startswith('Control.HasFocus(') for c in scrolling)
+
+
+def test_description_scrolls_after_a_pause_while_the_row_has_focus():
+    import os
+    import xml.etree.ElementTree as ET
+
+    path = os.path.join(os.path.dirname(skin.__file__), '..', '..', '..', 'tv', 'youtube-tv.xml')
+    with open(path) as f:
+        root = ET.fromstring(skin.render(f.read(), {}, '/media', '/icon.png'))
+    autoscroll = root.find(".//control[@type='textbox']/autoscroll")
+    assert autoscroll.get('delay') == '5000'
+    assert autoscroll.text == 'Control.HasFocus(200) + !String.IsEmpty(Window.Property(plot.scroll))'
+
+
+def test_a_move_in_the_row_restarts_the_description_pause(monkeypatch):
+    from resources.lib.youtube.tv import window
+
+    win, _ = _rail_window(monkeypatch)
+    monkeypatch.setattr(win, '_more_items', lambda: None)
+    win.setProperty(window.PLOT_SCROLL, '1')
+    win.onAction(xbmcgui.Action(window.ACTION_RIGHT))
+    assert win.getProperty(window.PLOT_SCROLL) == ''  # off at once, so Kodi restarts the pause
+    win._plot_timer.join(1)
+    assert win.getProperty(window.PLOT_SCROLL) == '1'
+
+
+@pytest.mark.parametrize('shown', [True, False])
+def test_rail_lists_accounts_only_when_the_setting_shows_them(monkeypatch, shown):
+    """"Show Accounts in the main menu" covers the TV interface's rail too."""
+    win, rail = _rail_window(monkeypatch)
+    xbmcaddon.SETTINGS['show_accounts'] = shown
+    monkeypatch.setattr(win.pages, 'menu_entries', lambda: ([], []))
+    win._load_rail()
+    assert [e['id'] for e in win.entries] == (['accounts', 'settings'] if shown else ['settings'])

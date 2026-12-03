@@ -14,6 +14,7 @@ import xbmcplugin
 from . import (
     art,
     auth,
+    comments,
     compat,
     describe,
     descriptions,
@@ -127,9 +128,9 @@ def _plot_facts(item, known):
     facts = [item['channel'], item.get('subscribers') or known.get('s'),
              item['published'] or known.get('t') or known.get('p')]
     if item['views']:
-        facts.append('{:,} {}'.format(item['views'], 'watching' if item['live'] else 'views'))
+        facts.append(kodi.formatted(30304 if item['live'] else 30303, '{:,}'.format(item['views'])))
     if known.get('l'):
-        facts.append('%s likes' % format_count(known['l']))
+        facts.append(kodi.formatted(30305, format_count(known['l'])))
     return facts
 
 
@@ -172,8 +173,8 @@ def _details_plot(info):
     """The Info dialog's plot: a facts line (channel, subscribers, date, views, likes), then the
     description."""
     facts = [x for x in (info['channel'], info.get('subscribers'), info.get('published') or info.get('date'),
-                         ('%s views' % '{:,}'.format(info['views'])) if info['views'] else '',
-                         ('%s likes' % format_count(info['likes'])) if info.get('likes') else '') if x]
+                         kodi.formatted(30303, '{:,}'.format(info['views'])) if info['views'] else '',
+                         kodi.formatted(30305, format_count(info['likes'])) if info.get('likes') else '') if x]
     plot = info['plot']
     if facts:
         plot = ' • '.join(facts) + ('\n\n' + plot if plot else '')
@@ -351,6 +352,15 @@ def _proxy_subtitles(video_id, subs, ua, port):
         sub['url'] = 'http://127.0.0.1:%s/sub/%s/%d.%s' % (port, video_id, index, extension)
 
 
+def _blank_subtitles(video_id, ua, port):
+    """One subtitle track with no text, which the local server answers without asking YouTube. Kodi keeps the
+    number of the subtitle track when a video replaces the one playing: if the new one has no subtitles to take
+    its place, Kodi turns off the stream with that number in the new video, which can be its audio."""
+    _proxy_subtitles(video_id, [], ua, port)  # no addresses, so every track asked for is empty
+    return [{'url': 'http://127.0.0.1:%s/sub/%s/0.vtt' % (port, video_id), 'lang': 'und',
+             'label': xbmc.getLocalizedString(231)}]  # Kodi's "None"
+
+
 def _audio_codecs():
     """The Audio formats setting, as codec families."""
     return [c for c in kodi.setting('audio_codecs').split(',') if c in mpd.SUPPORTED_AUDIO]
@@ -503,9 +513,10 @@ def _other_mode_entry(video_id):
 
 
 def _video_menu(item, video_id, channel_id, signed_in=False, in_watch_later=False, subscribed=None,
-                local=None, external_player=False):
+                local=None, external_player=False, kodi_player=False):
     """A video's context menu: play at a chosen quality, audio only (or with video when audio only is the
-    setting), with an external player (when Kodi has one), its channel, related videos, details, chapters,
+    setting), with an external player (when Kodi has one), with Kodi's own player (when the default player
+    is external), its channel, related videos, comments, details, chapters,
     and when signed in: rating it, saving it to (or, listed there, removing it from) Watch later, saving it
     to the account's playlists, removing it from the account's own playlist it's listed in, and subscribing
     to its channel or unsubscribing (`subscribed` is the account's channel ids); then adding its channel to
@@ -517,16 +528,20 @@ def _video_menu(item, video_id, channel_id, signed_in=False, in_watch_later=Fals
         menu.append(_other_mode_entry(video_id))
     if external_player and not item.get('upcoming'):
         menu.append(external_player_entry(video_id))
+    if kodi_player and not item.get('upcoming'):
+        menu.append(kodi_player_entry(video_id))
     if channel_id:
         menu.append((kodi.string(30103), 'Container.Update(%s)' % url_for(
             'browse', id=channel_id, title=item['channel'])))
     menu.append((kodi.string(30104), 'Container.Update(%s)' % url_for('related', v=video_id)))
+    if not item.get('upcoming'):
+        menu.append(comments_entry(video_id))
     if not item['live'] and not item['short']:
         menu.append((kodi.string(30139), 'RunPlugin(%s)' % url_for('chapters', v=video_id)))
     if signed_in and not item.get('upcoming'):
         menu.append((kodi.string(30253), 'RunPlugin(%s)' % url_for('rate', v=video_id)))
     if signed_in:
-        menu.append(_watch_later_entry(video_id, in_watch_later))
+        menu.append(watch_later_entry(video_id, in_watch_later))
         menu.append(save_to_playlist_entry(video_id))
     entry = item.get('playlist_entry')
     if signed_in and entry and entry['playlist_id'] != WATCH_LATER:  # Watch later has its own entry
@@ -538,6 +553,23 @@ def _video_menu(item, video_id, channel_id, signed_in=False, in_watch_later=Fals
     return menu
 
 
+def comment_line(comment):
+    """'@author • 149 likes • 3 days ago • 5 replies', leaving out what the comment hasn't got."""
+    parts = [comment['author']]
+    if comment['likes']:
+        parts.append(kodi.string(30317) % comment['likes'])
+    if comment['published']:
+        parts.append(comment['published'])
+    if comment['replies']:
+        parts.append(kodi.string(30315) if comment['replies'] == 1 else kodi.string(30316) % comment['replies'])
+    return ' • '.join(parts)
+
+
+def comments_entry(video_id):
+    """'Comments': lists the video's comments."""
+    return kodi.string(30311), 'Container.Update(%s)' % url_for('comments', v=video_id)
+
+
 def external_player_entry(video_id):
     """'Play with external player': hands the video to one of Kodi's external players (see external)."""
     return kodi.string(30299), 'RunPlugin(%s)' % url_for('play_external', v=video_id)
@@ -546,6 +578,17 @@ def external_player_entry(video_id):
 def offers_external_player():
     """Whether videos' menus offer an external player: the setting is on and Kodi has one."""
     return kodi.setting_bool('external_menu') and bool(external.players())
+
+
+def kodi_player_entry(video_id):
+    """'Play with Kodi's player': plays the add-on's own stream in Kodi's player, for when the external
+    default player can't play the video."""
+    return kodi.string(30307), 'RunPlugin(%s)' % url_for('play_kodi', v=video_id)
+
+
+def offers_kodi_player():
+    """Whether videos' menus offer Kodi's own player: Kodi's default player is an external one."""
+    return kodi.setting_bool('external_default')
 
 
 def subscription_entry(channel_id, name, subscribed):
@@ -613,7 +656,7 @@ def _main_menu_art(image):
     return art
 
 
-def _watch_later_entry(video_id, remove=False):
+def watch_later_entry(video_id, remove=False):
     """'Save to Watch later', or 'Remove from Watch later' for a video listed in it."""
     if remove:
         return kodi.string(30260), 'RunPlugin(%s)' % url_for('watch_later', v=video_id, remove=1)
@@ -681,9 +724,12 @@ ROUTES = {
     'play_as': 'play_as',
     'play_playlist': 'play_playlist',
     'play_external': 'play_external',
+    'play_kodi': 'play_kodi',
     'shorts': 'shorts',
     'details': 'details',
     'chapters': 'chapters',
+    'comments': 'comments',
+    'comments/read': 'read_comment',
     'rate': 'rate',
     'watch_later': 'watch_later',
     'playlist/save': 'playlist_save',
@@ -736,9 +782,10 @@ class Plugin(pages.Pages):
         # When Kodi loses its navigation history (e.g. after playback) it builds a ".." path by
         # dropping the query string, e.g. plugin://.../browse/. Show the main menu instead of failing.
         required = {'browse': 'id', 'shelf': 'src', 'page': 'ctoken', 'related': 'v', 'play': 'v', 'play_as': 'v',
-                    'play_playlist': 'list', 'play_external': 'v', 'pin': 'id', 'unpin': 'id',
-                    'chapters': 'v', 'rate': 'v', 'watch_later': 'v', 'playlist/save': 'v', 'playlist/remove': 'sv',
-                    'subscribe': 'id', 'local/add': 'id', 'local/remove': 'id', 'maintenance': 'what'}
+                    'play_playlist': 'list', 'play_external': 'v', 'play_kodi': 'v', 'pin': 'id', 'unpin': 'id',
+                    'chapters': 'v', 'comments': 'v', 'rate': 'v', 'watch_later': 'v', 'playlist/save': 'v',
+                    'playlist/remove': 'sv', 'subscribe': 'id', 'local/add': 'id', 'local/remove': 'id',
+                    'maintenance': 'what'}
         if self.route in required and not self.params.get(required[self.route]):
             kodi.log('route %s without %s, showing main menu' % (self.route, required[self.route]))
             handler = self.root
@@ -770,9 +817,18 @@ class Plugin(pages.Pages):
         li.addContextMenuItems(list(menu) + [_refresh_entry()])
         xbmcplugin.addDirectoryItem(self.handle, url, li, isFolder=folder)
 
+    def _opens_tv_interface(self):
+        """True when launching the add-on should open the TV interface instead of listing the main menu. Only the
+        add-on's own address counts: the fallback to the main menu (see dispatch) keeps its listing, and so does
+        a read from outside a media window (a widget or a skin's shortcut picker), which needs the items."""
+        return (self.route == '' and kodi.setting_bool('open_tv_on_launch')
+                and not self._browsed_from_outside())
+
     def root(self):
         kodi.Cache.prune()
         self._maybe_whos_watching()
+        if self._opens_tv_interface():
+            return self.tv_interface()
         entries, channels = self.menu_entries()
         for entry in entries:
             self._add_menu_entry(entry)
@@ -1217,9 +1273,9 @@ class Plugin(pages.Pages):
                    'fanart': self._channel_fanart(channel_id) or item['thumb'], 'landscape': item['thumb']})
         li.setProperty('IsPlayable', 'true')
         li.setProperty('youtube.video_id', video_id)
-        in_watch_later = self.params.get('id') == 'VL' + WATCH_LATER
+        in_watch_later = watchlater.tile_listed(item, self.params.get('id') or self.params.get('bid'))
         menu = _video_menu(item, video_id, channel_id, self._signed_in(), in_watch_later, self._subscribed(),
-                           self._local(), self._external_player())
+                           self._local(), self._external_player(), offers_kodi_player())
         self._add(url_for('play', v=video_id, wl=1 if in_watch_later else None), li, False, menu)
 
     def _add_folder_item(self, item):
@@ -1284,9 +1340,14 @@ class Plugin(pages.Pages):
         if player:
             external.play(self.params['v'], player)
 
+    def play_kodi(self):
+        """Play in Kodi's own player, with the add-on's own stream (kodi=1 keeps play from handing the
+        external default player the YouTube address)."""
+        external.play_with_kodi(url_for('play', v=self.params['v'], kodi=1))
+
     def play(self):
         video_id = self.params['v']
-        if kodi.setting_bool('external_default'):
+        if kodi.setting_bool('external_default') and not self.params.get('kodi'):
             return self._resolve_for_external_player(video_id)
         self.mode = playback.take_mode(video_id)
         try:
@@ -1430,6 +1491,8 @@ class Plugin(pages.Pages):
         subs = _subtitles(resp, self.api.hl)
         if subs and port:
             _proxy_subtitles(video_id, subs, ua, port)
+        elif port:
+            subs = _blank_subtitles(video_id, ua, port)
         manifest = mpd.build(resp, max_height=0 if quality else manifest_height_cap(kodi.setting_int('max_quality')),
                              codec=kodi.setting('codec') or 'any', allow_hdr=kodi.setting_bool('allow_hdr'),
                              audio_pref=kodi.setting('audio_track') or 'original', ui_lang=self.api.hl,
@@ -1494,6 +1557,7 @@ class Plugin(pages.Pages):
     def _play_videos(videos, position=0, watch_later=False):
         """Play (video_id, title, thumb) entries as Kodi's video playlist, from the one at `position`
         (watch_later: they are Watch later's, so watched ones can be taken off it)."""
+        videos = list(videos)
         playlist = xbmc.PlayList(xbmc.PLAYLIST_VIDEO)
         playlist.clear()
         for video_id, title, thumb in videos:
@@ -1502,12 +1566,17 @@ class Plugin(pages.Pages):
             li.getVideoInfoTag().setTitle(title)
             li.setProperty('IsPlayable', 'true')
             playlist.add(url_for('play', v=video_id, wl=1 if watch_later else None), li)
+        if 0 <= position < len(videos):
+            playback.request_fullscreen(videos[position][0])
         xbmc.Player().play(playlist, startpos=position)
 
     def _apply_details(self, li, info):
         # Keep the description, so the video's plot in listings has it from now on.
         self.descriptions.remember_details(info)
         _set_details_tag(li.getVideoInfoTag(), info)
+        # The label too: played by its URL (a remote, JSON-RPC Player.Open), Kodi would otherwise name the
+        # item after the URL's last part, "play".
+        li.setLabel(info['title'])
         thumb = 'https://i.ytimg.com/vi/%s/maxresdefault.jpg' % info['video_id'] if info['video_id'] else info['thumb']
         self._set_art(li, {'thumb': info['thumb'] or thumb, 'icon': info['thumb'] or thumb,
                    'fanart': self._channel_fanart(info.get('channel_id')) or thumb})
@@ -1686,6 +1755,62 @@ class Plugin(pages.Pages):
             li.setProperty('IsPlayable', 'true')
             li.setProperty('StartOffset', '%.3f' % start)
             player.play(url_for('play', v=video_id, t='%.3f' % start), li)
+
+    def comments(self):
+        """A video's comments a page at a time, Top first or ?sort=newest. ?parent= lists a comment's
+        replies (?ctoken=), starting with the comment itself."""
+        token = self.params.get('ctoken') or self._comments_token()
+        if not token:
+            self._notify(kodi.string(30314))
+            return self._end(False)
+        found, next_token = comments.parse_page(self.fetch({'ep': 'next', 'ctoken': token}))
+        if not self.params.get('ctoken'):
+            self._add_order_switch()
+        for comment in found:
+            self._add_comment(comment)
+        if next_token:
+            self._add_next_url(url_for('comments', v=self.params['v'], ctoken=next_token,
+                                       parent=self.params.get('parent'), n=self._page_number() + 1))
+        xbmcplugin.setContent(self.handle, 'files')
+        self._end()
+
+    def _comments_token(self):
+        """The token for the first page of the video's comments in the asked order, or None when they're off."""
+        tokens = comments.order_tokens(self.fetch({'ep': 'next', 'v': self.params['v']}))
+        return tokens.get(self.params.get('sort', comments.TOP)) or tokens.get(comments.TOP)
+
+    def _add_order_switch(self):
+        """The other order, at the top of the first page: Newest first on Top comments, and back."""
+        newest = self.params.get('sort') == comments.NEWEST
+        li = xbmcgui.ListItem(kodi.string(30312 if newest else 30313), offscreen=True)
+        relay.set_art(li, {'icon': 'DefaultFolder.png'})
+        li.setProperty('SpecialSort', 'top')
+        self._add(url_for('comments', v=self.params['v'], sort=None if newest else comments.NEWEST), li, True)
+
+    def _add_comment(self, comment):
+        """A comment: its text on one line, who wrote it and when beside it. One with replies opens them; any
+        other, and the comment heading its replies, shows its full text (see read_comment)."""
+        heading = comment['id'] == self.params.get('parent')
+        li = xbmcgui.ListItem(' '.join(comment['text'].split()), comment_line(comment), offscreen=True)
+        relay.set_art(li, {'thumb': comment['thumb'], 'icon': comment['thumb'] or 'DefaultUser.png'})
+        li.setProperty('comment', comment['text'])
+        li.setProperty('author', comment['author'])
+        if heading:
+            li.setProperty('SpecialSort', 'top')
+        opens_replies = bool(comment['replies_token']) and not heading
+        if opens_replies:
+            url = url_for('comments', v=self.params['v'], ctoken=comment['replies_token'], parent=comment['id'])
+        else:
+            url = url_for('comments/read', c=comment['id'])
+        self._add(url, li, opens_replies)
+
+    def read_comment(self):
+        """The chosen comment's full text in Kodi's text viewer, headed by its author. Read from the list item,
+        which is still the focused one when Kodi runs this."""
+        self._end(False)
+        text = xbmc.getInfoLabel('ListItem.Property(comment)')
+        if text:
+            xbmcgui.Dialog().textviewer(xbmc.getInfoLabel('ListItem.Property(author)'), text)
 
     def details(self):
         """The info dialog for a channel or playlist page's header. Videos use Kodi's own Information,
