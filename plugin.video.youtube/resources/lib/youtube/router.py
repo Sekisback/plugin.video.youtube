@@ -41,6 +41,8 @@ from .innertube import WATCH_LATER, InnerTube, InnerTubeError
 BASE_URL = 'plugin://%s/' % kodi.ADDON_ID
 ROW_PAGES = 3  # pages of rows per listing at least: one page holds only three or four rows
 RELATED_PAGES = 5  # pages of related videos per listing at least: YouTube offers a few pages of 30
+# The channel_rows setting: a channel's other rows (Shorts, Live, Playlists) above its uploads, grouped, or hidden.
+CHANNEL_ROWS_SHOW, CHANNEL_ROWS_GROUP, CHANNEL_ROWS_HIDE = 0, 1, 2
 ISA = 'inputstream.adaptive'
 RATE_TIMEOUT = 2  # seconds for the read of a format's index: playback waits on it
 DASH_MIME = 'application/dash+xml'
@@ -555,14 +557,47 @@ def _video_menu(item, video_id, channel_id, signed_in=False, in_watch_later=Fals
 
 def comment_line(comment):
     """'@author • 149 likes • 3 days ago • 5 replies', leaving out what the comment hasn't got."""
-    parts = [comment['author']]
+    return ' • '.join([comment['author']] + comment_details(comment))
+
+
+def comment_details(comment):
+    """['149 likes', '3 days ago', '5 replies'], leaving out what the comment hasn't got."""
+    parts = []
     if comment['likes']:
         parts.append(kodi.string(30317) % comment['likes'])
     if comment['published']:
         parts.append(comment['published'])
     if comment['replies']:
-        parts.append(kodi.string(30315) if comment['replies'] == 1 else kodi.string(30316) % comment['replies'])
-    return ' • '.join(parts)
+        parts.append(replies_label(comment['replies']))
+    return parts
+
+
+COMMENT_LABEL2 = '%P'  # Kodi's label mask for the production code, which holds a comment's details line
+
+
+def _set_comment_info(li, comment):
+    """What the skin's info panel shows for a comment: its author as the title, and comment_plot. YouTube gives
+    a comment's age only as text ("2 days ago"), so it has no date of its own to set."""
+    tag = li.getVideoInfoTag()
+    tag.setTitle(comment['author'])
+    tag.setPlot(comment_plot(comment))
+    # With an info tag, Kodi writes Label2 from the sort method's mask instead of keeping the item's: the
+    # listing's mask (COMMENT_LABEL2) reads the details line back from here.
+    tag.setProductionCode(comment_line(comment))
+
+
+def comment_plot(comment):
+    """A comment's plot for the info panel: its author, then its likes, age and replies, then its full text."""
+    lines = ['[B]%s[/B]' % comment['author']]
+    details = ' • '.join(comment_details(comment))
+    if details:
+        lines.append(details)
+    return '\n'.join(lines + ['', comment['text']])
+
+
+def replies_label(count):
+    """'1 reply' or '5 replies'."""
+    return kodi.string(30315) if count == 1 else kodi.string(30316) % count
 
 
 def comments_entry(video_id):
@@ -838,15 +873,18 @@ class Plugin(pages.Pages):
             for entry in channels:
                 self._add_menu_entry(entry)
         if kodi.setting_bool('show_tv_interface'):
-            li = xbmcgui.ListItem(kodi.string(30167), offscreen=True)
-            relay.set_art(li, _main_menu_art(icons.TV_INTERFACE))
-            # Opens a window rather than listing anything, so not a folder (see _add_accounts_entry).
-            self._add(url_for('tv'), li, self._browsed_from_outside())
+            self._add_tv_interface_entry()
         if kodi.setting_bool('show_accounts'):
             self._add_accounts_entry()
         xbmcplugin.setContent(self.handle, 'files')
         self._add_sort_methods(_sort_methods([], False))
         self._end()
+
+    def _add_tv_interface_entry(self):
+        li = xbmcgui.ListItem(kodi.string(30167), offscreen=True)
+        relay.set_art(li, _main_menu_art(icons.TV_INTERFACE))
+        # Opens a window rather than listing anything, so not a folder (see _add_accounts_entry).
+        self._add(url_for('tv'), li, self._browsed_from_outside())
 
     def _add_accounts_entry(self):
         _, account = auth.active_account()
@@ -963,7 +1001,7 @@ class Plugin(pages.Pages):
             fresh = [i for i in more if not i.get('id') or i['id'] not in seen]
             seen.update(i['id'] for i in fresh if i.get('id'))
             items = items + fresh
-            token = next_token if next_token != token else None
+            token = next_token if next_token != token and not pages.repeated(more, fresh) else None
         return items, token
 
     def _more_rows(self, ep, token, titles):
@@ -1037,8 +1075,11 @@ class Plugin(pages.Pages):
         elif desc['ep'] == 'search':
             shelves = self._main_rows(desc, page, pages.split_search(shelves))
         elif not desc.get('ctoken') and pages.videos_row(shelves, browse_id):
-            # A channel opens on its uploads, its other rows as folders above them.
-            shelves = self._main_rows(desc, page, pages.split_channel(shelves, browse_id))
+            main, side = pages.split_channel(shelves, browse_id)
+            if self.params.get('rows'):
+                return self._render_channel_rows(desc, page, side)
+            # A channel opens on its uploads, its other rows as folders above them, in one folder or left out.
+            shelves = self._main_rows(desc, page, (main, self._channel_side_rows(side, browse_id)))
         rendered = self._render_shelves(desc, page, shelves, browse_id)
         if not tabs and not shelves and not page['header']:
             self._notify(self._empty_message(page, browse_id))
@@ -1064,8 +1105,32 @@ class Plugin(pages.Pages):
         if browse_id == 'FEsubscriptions' and not params:
             # The subscribed channels can go in the main menu, apart from the Subscriptions feed.
             menu.append((kodi.string(30106), 'RunPlugin(%s)' % url_for(
-                'pin', id=icons.SUBSCRIBED_CHANNELS, browse=browse_id, tabs=1, title=label)))
+                'pin', id=icons.SUBSCRIBED_CHANNELS, browse=browse_id, tabs=1, title=label, label=30134)))
         self._add(url_for('browse', id=browse_id, params=params, tabs=1), li, True, menu)
+
+    def _channel_side_rows(self, side, browse_id):
+        """The channel's other rows to list as folders above its uploads, as the channel_rows setting says: all
+        of them; none, with one More from this channel folder added in their place; or none at all."""
+        mode = kodi.setting_int('channel_rows')
+        if mode == CHANNEL_ROWS_GROUP and side:
+            self._add_more_from_channel(side, browse_id)
+        return side if mode == CHANNEL_ROWS_SHOW else []
+
+    def _add_more_from_channel(self, side, browse_id):
+        """One folder at the top holding the channel's other rows (see _render_channel_rows)."""
+        label = kodi.string(30327)
+        li = xbmcgui.ListItem('%s (%d)' % (label, len(side)), offscreen=True)
+        relay.set_art(li, {'icon': 'DefaultFolder.png'})
+        li.getVideoInfoTag().setPlot('\n'.join('• ' + (s['title'] or kodi.string(30133)) for s in side))
+        li.setProperty('SpecialSort', 'top')
+        self._add(url_for('browse', id=browse_id, rows=1, title=self.params.get('title')), li, True)
+
+    def _render_channel_rows(self, desc, page, side):
+        """A channel's other rows on their own, each a folder: the More from this channel folder."""
+        visible = pages.visible_shelves(page)
+        for shelf in side:
+            self._add_shelf_folder(desc, visible.index(shelf), shelf)
+        self._finish_listing([{'kind': 'folder'}])
 
     def _main_rows(self, desc, page, split):
         """The rows to list as one list (a feed's newest uploads, search results, a channel's uploads),
@@ -1165,8 +1230,10 @@ class Plugin(pages.Pages):
             url = url_for('browse', id=browse_id, params=params, title=title)
             # A row with a page of its own (Library's Liked videos, Watch later, History) can go in the main menu,
             # without a picture: its first video's says nothing about the row, and the menu has icons for these.
+            # A row YouTube gave no title is named by the add-on ("Featured"): the pin keeps the string's id, so
+            # the main menu names it in the add-on's language of the moment.
             menu.append((kodi.string(30106), 'RunPlugin(%s)' % url_for(
-                'pin', id=browse_id, params=params, title=title)))
+                'pin', id=browse_id, params=params, title=title, label=None if shelf['title'] else 30133)))
         elif endpoint.get('type') == 'search' and endpoint.get('query'):
             url = url_for('search', q=endpoint['query'], params=endpoint.get('params'))
         else:
@@ -1772,6 +1839,8 @@ class Plugin(pages.Pages):
             self._add_next_url(url_for('comments', v=self.params['v'], ctoken=next_token,
                                        parent=self.params.get('parent'), n=self._page_number() + 1))
         xbmcplugin.setContent(self.handle, 'files')
+        xbmcplugin.addSortMethod(self.handle, xbmcplugin.SORT_METHOD_UNSORTED, labelMask='%L',
+                                 label2Mask=COMMENT_LABEL2)
         self._end()
 
     def _comments_token(self):
@@ -1795,6 +1864,7 @@ class Plugin(pages.Pages):
         relay.set_art(li, {'thumb': comment['thumb'], 'icon': comment['thumb'] or 'DefaultUser.png'})
         li.setProperty('comment', comment['text'])
         li.setProperty('author', comment['author'])
+        _set_comment_info(li, comment)
         if heading:
             li.setProperty('SpecialSort', 'top')
         opens_replies = bool(comment['replies_token']) and not heading
@@ -1855,6 +1925,8 @@ class Plugin(pages.Pages):
             pin['browse_id'] = self.params['browse']
         if self.params.get('tabs'):
             pin['tabs'] = 1
+        if self.params.get('label', '').isdigit():
+            pin['label'] = int(self.params['label'])  # the add-on's own string for its title (see pinned_title)
         pinned.append(pin)
         menu['pinned'] = pinned
         self._save_state(state)

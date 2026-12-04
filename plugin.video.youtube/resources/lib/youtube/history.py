@@ -161,7 +161,7 @@ def _like(video_id):
 class Tracker(xbmc.Player):
     """Lives in the service; watches Kodi's player for videos the plugin started."""
 
-    def __init__(self, stats=None, stopped=None, watched=None, like=None):
+    def __init__(self, stats=None, stopped=None, watched=None, ended=None, like=None):
         xbmc.Player.__init__(self)
         self.session = None
         self.paused = False
@@ -173,6 +173,7 @@ class Tracker(xbmc.Player):
         self.watched = watched
         self.like = like or _like
         self.liked = None  # the video last liked, so it's liked once
+        self.ended = ended  # ended(video_id) once a claimed video plays to the end (see related.after_ending)
         self.progress = Progress()
 
     def _claim(self):
@@ -251,8 +252,11 @@ class Tracker(xbmc.Player):
         self._end_claimed()
 
     def onPlayBackEnded(self):  # noqa: N802
+        claimed = self.playing
         self.progress.ended = True
         self._end_claimed()
+        if claimed and self.ended:
+            self.ended(claimed['video_id'])
 
     def onPlayBackError(self):  # noqa: N802
         self.finish()

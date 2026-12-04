@@ -1025,6 +1025,46 @@ msgctxt "#30317"
 msgid "%s likes"
 msgstr "%s Mag ich"
 
+msgctxt "#30318"
+msgid "Show related videos when a video ends"
+msgstr "Ähnliche Videos zeigen, wenn ein Video endet"
+
+msgctxt "#30319"
+msgid "Once a video plays to the end, and nothing plays after it, open its related videos. Stopping a video doesn't open them."
+msgstr "Wenn ein Video bis zum Ende läuft und danach nichts weiter abgespielt wird, öffnen sich seine ähnlichen Videos. Beim Stoppen eines Videos öffnen sie sich nicht."
+
+msgctxt "#30320"
+msgid "Show TV interface in the main menu"
+msgstr "TV-Oberfläche im Hauptmenü anzeigen"
+
+msgctxt "#30321"
+msgid "When off, the TV interface still opens from Program add-ons, or when the add-on starts if that is set."
+msgstr "Ausgeschaltet öffnet sich die TV-Oberfläche weiter über Programm-Add-ons oder beim Start des Add-ons, falls das eingestellt ist."
+
+msgctxt "#30322"
+msgid "A channel's other rows"
+msgstr "Weitere Zeilen eines Kanals"
+
+msgctxt "#30323"
+msgid "Rows such as Shorts, Live and Playlists, which a channel lists above its videos. Grouped, they go in one folder; hidden, the channel opens on its videos, newest first."
+msgstr "Zeilen wie Shorts, Live und Playlists, die ein Kanal über seinen Videos zeigt. Gruppiert stehen sie in einem Ordner, ausgeblendet öffnet sich der Kanal bei seinen Videos, neueste zuerst."
+
+msgctxt "#30324"
+msgid "Show above its videos"
+msgstr "Über den Videos zeigen"
+
+msgctxt "#30325"
+msgid "Group in one folder"
+msgstr "In einem Ordner gruppieren"
+
+msgctxt "#30326"
+msgid "Hide"
+msgstr "Ausblenden"
+
+msgctxt "#30327"
+msgid "More from this channel"
+msgstr "Mehr von diesem Kanal"
+
 msgctxt "#30904"
 msgid "Like videos automatically"
 msgstr "Videos automatisch mit „Mag ich“ bewerten"
@@ -1036,14 +1076,6 @@ msgstr "Bei Anmeldung bekommt ein Video ein „Mag ich“, sobald der unten eing
 msgctxt "#30906"
 msgid "Like from (% played)"
 msgstr "„Mag ich“ ab (% gesehen)"
-
-msgctxt "#30907"
-msgid "Show TV interface in the main menu"
-msgstr "TV-Oberfläche im Hauptmenü anzeigen"
-
-msgctxt "#30908"
-msgid "It stays available under Add-ons > Program add-ons."
-msgstr "Sie bleibt unter Add-ons > Programm-Add-ons erreichbar."
 
 msgctxt "#30909"
 msgid "Use the add-on logo as main menu poster"

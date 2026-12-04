@@ -39,9 +39,8 @@ def clean_state():
     shutil.rmtree(xbmcvfs.ROOT, ignore_errors=True)
     xbmcaddon.SETTINGS.clear()
     xbmcaddon.SETTINGS.update({'shelves_as_folders': True, 'watched_threshold': 80, 'subs_asr': True,
-                                'show_accounts': True, 'image_quality': 2, 'content_fanart': True,
-                                'report_history': True, 'show_tv_interface': True,
-                                'library_sections': True})
+                                'show_accounts': True, 'show_tv_interface': True, 'image_quality': 2,
+                                'content_fanart': True, 'report_history': True, 'library_sections': True})
     xbmcplugin.reset()
     del xbmcgui.NOTIFICATIONS[:]
     yield

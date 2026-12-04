@@ -63,6 +63,20 @@ def test_single_list_is_cut_into_rows_and_keeps_filling():
     assert all(r.grid for r in screen.rows)
 
 
+def test_a_list_whose_next_page_only_repeats_it_stops_loading():
+    load = loader({None: page([shelf('', 'abcdef', 'G2')]), 'G2': page([shelf('', 'abcdef', 'G3')])})
+    screen = model.Screen({'ep': 'browse', 'id': 'FEplaylist_aggregation'}, 'Playlists', load).open()
+    screen.ensure(0)
+    assert load.calls == [None, 'G2'] and not screen.can_grow()
+
+
+def test_a_row_whose_next_page_only_repeats_it_stops_loading():
+    load = loader({'R2': page([shelf('', 'ab', 'R3')])})
+    row = model.Row('Playlists', [video(i) for i in 'ab'], token='R2')
+    screen = model.Screen({'ep': 'browse', 'id': 'FElibrary'}, 'Library', load)
+    assert screen.more_items(row) == [] and row.token is None
+
+
 def test_subscriptions_rows_are_new_uploads_then_most_relevant_then_shorts():
     shorts = shelf('Shorts', ['s'])
     shorts['shorts'] = True
@@ -594,6 +608,35 @@ def test_only_labels_of_a_focused_list_scroll():
         root = ET.fromstring(skin.render(f.read(), {}, '/media', '/icon.png'))
     scrolling = [c for c in root.iter('control') if c.findtext('scroll') == 'true']
     assert scrolling and all(c.findtext('visible', '').startswith('Control.HasFocus(') for c in scrolling)
+
+
+def test_every_label_says_whether_it_scrolls():
+    """A skin's defaults can make labels scroll, and Kodi applies them to this window too: a label that says
+    nothing would scroll on every tile at once."""
+    import os
+    import xml.etree.ElementTree as ET
+
+    path = os.path.join(os.path.dirname(skin.__file__), '..', '..', '..', 'tv', 'youtube-tv.xml')
+    with open(path) as f:
+        root = ET.fromstring(skin.render(f.read(), {}, '/media', '/icon.png'))
+    labels = [c for c in root.iter('control') if c.get('type') == 'label']
+    assert labels and all(c.findtext('scroll') in ('true', 'false') for c in labels)
+
+
+def test_the_focused_tiles_details_scroll_only_with_the_row_focused():
+    import os
+    import xml.etree.ElementTree as ET
+
+    path = os.path.join(os.path.dirname(skin.__file__), '..', '..', '..', 'tv', 'youtube-tv.xml')
+    with open(path) as f:
+        root = ET.fromstring(skin.render(f.read(), {}, '/media', '/icon.png'))
+    focused = root.find(".//control[@id='200']/focusedlayout")
+    details = [c for c in focused.iter('control') if c.findtext('label') == '$INFO[ListItem.Label2]']
+    assert sorted((c.findtext('visible'), c.findtext('scroll')) for c in details) == [
+        ('!Control.HasFocus(200)', 'false'), ('Control.HasFocus(200)', 'true')]
+    for layout in root.findall(".//control[@id='200']/itemlayout") + root.findall(".//control[@id='201']/*"):
+        assert [c.findtext('scroll') for c in layout.iter('control')
+                if c.findtext('label') == '$INFO[ListItem.Label2]'] in (['false'], [])
 
 
 def test_description_scrolls_after_a_pause_while_the_row_has_focus():
