@@ -417,3 +417,69 @@ def test_subscription_tabs_name_their_channel():
     assert parser._tab_channel({'browse_id': 'FEsubscriptions', 'params': 'not base64!'}) == ''
     assert parser._tab_channel({'browse_id': 'FEwhat_to_watch', 'params': target['params']}) == ''
     assert parser._tab_channel(None) == ''  # a tab that leads nowhere
+
+
+def test_a_video_listed_without_a_title_is_named_deleted_or_private():
+    """YouTube shows a video deleted or made private since it was added to a playlist to the playlist's owner
+    with no title; it listed as a blank row."""
+    item = parser.parse_item(tile(title='', lines=[]))
+    assert item['title'] == 'str30330' and item['unavailable']
+    assert 'unavailable' not in parser.parse_item(tile(lines=[]))
+
+
+def test_the_accounts_own_playlists_take_their_channel_from_go_to_channel():
+    """The account's Playlists page lines its own playlists with "Private" only; their channel, the account's, is in
+    the long-press menu's Go to channel. Remove from library tells saved playlists from them by it."""
+    go_to_channel = {'menuNavigationItemRenderer': {'text': {'simpleText': 'Go to channel'},
+                                                    'navigationEndpoint': {'browseEndpoint': {'browseId': 'UCme'}}}}
+    node = tile('WL', 'Watch later', lines=[line('Private')], contentType='TILE_CONTENT_TYPE_PLAYLIST',
+                onSelectCommand={'browseEndpoint': {'browseId': 'VLWL'}},
+                onLongPressCommand={'showMenuCommand': {'menu': {'menuRenderer': {'items': [go_to_channel]}}}})
+    item = parser.parse_item(node)
+    assert item['kind'] == 'playlist' and item['channel_id'] == 'UCme'
+
+
+def compact_video(video_id, title, reel=False):
+    """A compactVideoRenderer as the mobile site lists a channel search's result."""
+    watch = {'reelWatchEndpoint': {'videoId': video_id}} if reel else {'watchEndpoint': {'videoId': video_id}}
+    channel = {'browseEndpoint': {'browseId': 'UCchan', 'canonicalBaseUrl': '/@chan'}}
+    return {'compactVideoRenderer': {
+        'videoId': video_id, 'title': {'runs': [{'text': title}]},
+        'thumbnail': {'thumbnails': [{'url': 'https://i.ytimg.com/vi/%s/hqdefault.jpg' % video_id,
+                                      'width': 480, 'height': 360}]},
+        'shortBylineText': {'runs': [{'text': 'Chan', 'navigationEndpoint': channel}]},
+        'publishedTimeText': {'runs': [{'text': '2 months ago'}]},
+        'viewCountText': {'runs': [{'text': '28,348,544 views'}]},
+        'lengthText': {'runs': [{'text': '17:14'}]},
+        'navigationEndpoint': watch}}
+
+
+def continuation_item(token):
+    return {'continuationItemRenderer': {'continuationEndpoint': {'continuationCommand': {'token': token}}}}
+
+
+def test_channel_search_reads_the_mobile_sites_results_and_their_token():
+    """The page also holds its About panel's token; the one for more results is listed beside them."""
+    about = {'engagementPanelSectionListRenderer': {'content': {'sectionListRenderer': {'contents': [
+        {'itemSectionRenderer': {'contents': [continuation_item('ABOUT')]}}]}}}}
+    results = {'sectionListRenderer': {'contents': [
+        {'itemSectionRenderer': {'contents': [compact_video('aaaaaaaaaaa', 'One')]}},
+        {'itemSectionRenderer': {'contents': [compact_video('bbbbbbbbbbb', 'Two', reel=True)]}},
+        continuation_item('MORE')]}}
+    page = parser.parse_channel_search({'engagementPanels': [about], 'contents': {'tab': results}})
+    one, two = page['items']
+    assert (one['id'], one['title'], one['channel'], one['channel_id']) == ('aaaaaaaaaaa', 'One', 'Chan', 'UCchan')
+    assert (one['duration'], one['views'], one['published'], one['short']) == (1034, 28348544, '2 months ago', False)
+    assert two['short'] and two['target']['video_id'] == 'bbbbbbbbbbb'
+    assert page['continuation'] == 'MORE' and page['message'] == ''
+
+
+def test_channel_search_pages_on_from_a_continuation_and_says_when_nothing_matched():
+    more = {'onResponseReceivedEndpoints': [{'appendContinuationItemsAction': {'continuationItems': [
+        {'itemSectionRenderer': {'contents': [compact_video('ccccccccccc', 'Three')]}}]}}]}
+    page = parser.parse_channel_search(more)
+    assert [i['id'] for i in page['items']] == ['ccccccccccc'] and page['continuation'] is None
+    nothing = {'contents': {'itemSectionRenderer': {'contents': [{'messageRenderer': {'text': {'runs': [
+        {'text': 'This channel has no content that matched "'}, {'text': 'x'}, {'text': '."'}]}}}]}}}
+    assert parser.parse_channel_search(nothing) == {
+        'items': [], 'continuation': None, 'message': 'This channel has no content that matched "x."'}

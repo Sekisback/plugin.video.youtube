@@ -1065,6 +1065,126 @@ msgctxt "#30327"
 msgid "More from this channel"
 msgstr "Mehr von diesem Kanal"
 
+msgctxt "#30328"
+msgid "Tiles per row in the TV interface"
+msgstr "Kacheln pro Zeile in der TV-Oberfläche"
+
+msgctxt "#30329"
+msgid "How many videos each row of the TV interface shows in full; the next one peeks in at the edge. Fewer means bigger pictures."
+msgstr "Wie viele Videos jede Zeile der TV-Oberfläche vollständig zeigt, das nächste ragt am Rand herein. Weniger heißt größere Bilder."
+
+msgctxt "#30330"
+msgid "Deleted or private video"
+msgstr "Gelöschtes oder privates Video"
+
+msgctxt "#30332"
+msgid "Turn on subtitles automatically"
+msgstr "Untertitel automatisch einschalten"
+
+msgctxt "#30333"
+msgid "Shows a video's subtitles when it starts: in Kodi's language when it has some, the uploaded ones before auto-generated ones, else the first offered."
+msgstr "Zeigt beim Start eines Videos seine Untertitel: in Kodis Sprache, wenn es welche gibt, hochgeladene vor automatisch erzeugten, sonst die ersten angebotenen."
+
+msgctxt "#30331"
+msgid "Your videos"
+msgstr "Meine Videos"
+
+msgctxt "#30334"
+msgid "Remove from library"
+msgstr "Aus der Mediathek entfernen"
+
+msgctxt "#30335"
+msgid "Removed from your library"
+msgstr "Aus der Mediathek entfernt"
+
+msgctxt "#30336"
+msgid "Your Playlists page"
+msgstr "Seite „Playlists“ des Kontos"
+
+msgctxt "#30337"
+msgid "Owned and Saved folders split the account's Playlists page as youtube.com does: playlists made by the account (with Watch later and Liked videos), and playlists saved from other channels."
+msgstr "Die Ordner „Eigene“ und „Gespeichert“ teilen die Playlists-Seite des Kontos wie auf youtube.com: Playlists, die das Konto erstellt hat (mit Später ansehen und Videos, die ich mag), und Playlists, die von anderen Kanälen gespeichert wurden."
+
+msgctxt "#30338"
+msgid "All playlists"
+msgstr "Alle Playlists"
+
+msgctxt "#30339"
+msgid "Owned and Saved folders above them"
+msgstr "Ordner „Eigene“ und „Gespeichert“ darüber"
+
+msgctxt "#30340"
+msgid "Owned and Saved folders only"
+msgstr "Nur die Ordner „Eigene“ und „Gespeichert“"
+
+msgctxt "#30341"
+msgid "Owned"
+msgstr "Eigene"
+
+msgctxt "#30342"
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgctxt "#30343"
+msgid "Search this channel"
+msgstr "Diesen Kanal durchsuchen"
+
+msgctxt "#30344"
+msgid "Play from the start"
+msgstr "Von Anfang an abspielen"
+
+msgctxt "#30345"
+msgid "Nothing from YouTube is playing"
+msgstr "Gerade läuft nichts von YouTube"
+
+msgctxt "#30346"
+msgid "Nothing to show"
+msgstr "Nichts anzuzeigen"
+
+msgctxt "#30347"
+msgid "Show more"
+msgstr "Mehr anzeigen"
+
+msgctxt "#30348"
+msgid "Replies to %s"
+msgstr "Antworten auf %s"
+
+msgctxt "#30349"
+msgid "Button that opens comments and related videos"
+msgstr "Taste für Kommentare und ähnliche Videos"
+
+msgctxt "#30350"
+msgid "In full screen video, this button opens the player overlay: the video in a box with its comments and related videos beside it. It replaces what the button does in full screen video, for any video; other videos get a message that nothing from YouTube is playing."
+msgstr "Im Vollbildvideo öffnet diese Taste die Player-Übersicht: das Video in einem Rahmen, daneben seine Kommentare und ähnlichen Videos. Sie ersetzt bei jedem Video, was die Taste im Vollbild sonst tut. Bei anderen Videos kommt die Meldung, dass gerade nichts von YouTube läuft."
+
+msgctxt "#30351"
+msgid "None"
+msgstr "Keine"
+
+msgctxt "#30352"
+msgid "Info"
+msgstr "Info"
+
+msgctxt "#30353"
+msgid "Context menu"
+msgstr "Kontextmenü"
+
+msgctxt "#30354"
+msgid "Red"
+msgstr "Rot"
+
+msgctxt "#30355"
+msgid "Green"
+msgstr "Grün"
+
+msgctxt "#30356"
+msgid "Yellow"
+msgstr "Gelb"
+
+msgctxt "#30357"
+msgid "Blue"
+msgstr "Blau"
+
 msgctxt "#30904"
 msgid "Like videos automatically"
 msgstr "Videos automatisch mit „Mag ich“ bewerten"

@@ -136,6 +136,14 @@ def test_read_fonts_keeps_skin_named_fonts(tmp_path):
     assert skin.read_fonts(str(font_xml), 'A', 1080) == [('youtube_badge', 20.0, False, False)]
 
 
+def test_a_skins_default_resolution_comes_first():
+    """Estuary lists 4:3 at 1440 lines first; its fonts are sized for its default, 16:9 at 1080."""
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring('<addon><extension><res height="1440" folder="xml"/><res height="1280" folder="xml"/>'
+                         '<res height="1080" default="true" folder="xml"/></extension></addon>')
+    assert [r.get('height') for r in skin.resolutions(root)] == ['1080', '1440', '1280']
+
+
 def test_read_fonts_scales_and_skips(tmp_path):
     font_xml = tmp_path / 'Font.xml'
     font_xml.write_text('''<fonts><fontset id="Other"><font><name>x</name><filename>a.ttf</filename><size>9</size>
@@ -378,6 +386,23 @@ def test_window_plays_videos_on_watch_later_flagged_for_removal(monkeypatch):
     assert builtins == ['PlayMedia(%s)' % router.url_for('play', v='aaaaaaaaaaa', wl=1),
                         'PlayMedia(%s)' % router.url_for('play', v='bbbbbbbbbbb'),
                         'PlayMedia(%s)' % router.url_for('play', v='ccccccccccc', wl=1)]
+
+
+def test_window_plays_a_live_stream_from_the_start_when_asked(monkeypatch):
+    import xbmc
+
+    from resources.lib.youtube import router
+    from resources.lib.youtube.tv import window
+
+    builtins = []
+    monkeypatch.setattr(xbmc, 'executebuiltin', lambda command, wait=False: builtins.append(command))
+    win = window.TVWindow()
+    win.stack = [model.Screen({'ep': 'browse', 'id': 'FEsubscriptions'}, 'Subscriptions', lambda desc: page([]))]
+    live = dict(video('aaaaaaaaaaa'), live=True)
+    win._play(live)
+    win._play(live, from_start=True)
+    assert builtins == ['PlayMedia(%s)' % router.url_for('play', v='aaaaaaaaaaa'),
+                        'PlayMedia(%s)' % router.url_for('play', v='aaaaaaaaaaa', from_start=1)]
 
 
 def test_window_offers_remove_from_watch_later_for_its_videos(monkeypatch):
@@ -671,3 +696,96 @@ def test_rail_lists_accounts_only_when_the_setting_shows_them(monkeypatch, shown
     monkeypatch.setattr(win.pages, 'menu_entries', lambda: ([], []))
     win._load_rail()
     assert [e['id'] for e in win.entries] == (['accounts', 'settings'] if shown else ['settings'])
+
+
+@pytest.mark.parametrize('columns', skin.COLUMNS)
+def test_rows_show_the_chosen_number_of_tiles(columns):
+    import os
+    import re
+    import xml.etree.ElementTree as ET
+
+    g = skin.geometry(columns)
+    shown = skin.ROW_RIGHT - skin.ROW_LEFT - skin.PAD
+    assert columns * g['slot_w'] <= shown - skin.PEEK and (columns + 1) * g['slot_w'] > shown
+    assert g['w'] * 9 == g['h'] * 16  # pictures stay 16:9
+    # the focused tile, grown, stays clear of its row's title and of the next row's
+    assert g['row0_list'] + g['frame_top'] - (g['h'] / 2 + skin.FRAME) * (skin.FOCUS_ZOOM - 1) > g['row0_title'] + 48
+    assert g['row0_list'] + g['meta_focused'] + 32 < g['row1_title']
+    path = os.path.join(os.path.dirname(skin.__file__), '..', '..', '..', 'tv', 'youtube-tv.xml')
+    with open(path) as f:
+        xml = skin.render(f.read(), {}, '/media', '/icon.png', g)
+    assert not re.search(r'@g:\w+@', xml)
+    row = ET.fromstring(xml).find(".//control[@id='200']")
+    assert row.find('itemlayout').get('width') == str(g['slot_w'])
+
+
+def test_an_unknown_tile_count_falls_back_to_four():
+    assert skin.geometry(9) == skin.geometry(4)
+
+
+def test_window_is_laid_out_again_when_the_tile_count_changes_while_open(monkeypatch):
+    from resources.lib.youtube.tv import window
+
+    monkeypatch.setattr(skin, 'columns_setting', lambda: 5)
+    win = window.TVWindow()
+    win.columns = 3
+    screen = model.Screen({'ep': 'browse'}, 'Home', lambda *args: ([], None))
+    win.stack, win.top, win.entries = [screen], 0, [{'id': 'home'}]
+    closed = []
+    monkeypatch.setattr(win, 'close', lambda: closed.append(True), raising=False)
+    monkeypatch.setattr(win, 'getFocusId', lambda: 100, raising=False)
+    win.onInit()
+    assert closed and win.handover['stack'] == [screen] and win.handover['entries'] == [{'id': 'home'}]
+    assert win.handover['_focus'] == 100
+    again = window.TVWindow()
+    again.adopt(win.handover)
+    assert again.stack == [screen] and again.handover is None
+
+
+def test_window_stays_when_the_tile_count_is_unchanged(monkeypatch):
+    from resources.lib.youtube.tv import window
+
+    monkeypatch.setattr(skin, 'columns_setting', lambda: 4)
+    win = window.TVWindow()
+    win.columns = 4
+    monkeypatch.setattr(win, '_lay_out_again', lambda: pytest.fail('laid out again'))
+    monkeypatch.setattr(win, '_guarded', lambda *a: None)
+    monkeypatch.setattr(win, '_restart_plot_scroll', lambda: None)
+    monkeypatch.setattr(win, '_show_now_playing', lambda: None)
+    win.onInit()
+    assert win.handover is None
+
+
+def test_tile_count_is_read_afresh_after_the_settings_dialog(monkeypatch):
+    from resources.lib.youtube import kodi
+    from resources.lib.youtube.tv import window
+
+    seen = {'value': 4}  # what the window's Addon object answers until it is made again
+    monkeypatch.setattr(kodi, 'refresh', lambda: seen.update(value=3))
+    monkeypatch.setattr(kodi, 'setting_int', lambda key: seen['value'] if key == 'tv_columns' else 0)
+    win = window.TVWindow()
+    win.columns = 4
+    relaid = []
+    monkeypatch.setattr(win, '_lay_out_again', lambda: relaid.append(True))
+    monkeypatch.setattr(win, '_load_rail', lambda: None)
+    monkeypatch.setattr(win, '_rebuild_screen', lambda: None)
+    win._settings_changed()
+    assert relaid
+
+
+@pytest.mark.parametrize('had_focus, gets_focus', [(200, 200), (100, 100)])
+def test_a_window_laid_out_again_gives_focus_back(monkeypatch, had_focus, gets_focus):
+    from resources.lib.youtube.tv import window
+
+    monkeypatch.setattr(skin, 'columns_setting', lambda: 4)
+    screen = model.Screen({'ep': 'browse'}, 'Home', lambda *args: ([], None))
+    screen.rows = [model.Row('Row', [object()])]
+    win = window.TVWindow()
+    win.columns = 4
+    win.adopt({'stack': [screen], 'top': 0, 'entries': [{'id': 'home'}], '_focus': had_focus})
+    focused = []
+    for name in ('_fill_rail', '_show_rows', '_restart_plot_scroll', '_show_now_playing'):
+        monkeypatch.setattr(win, name, lambda: None)
+    monkeypatch.setattr(win, 'setFocusId', focused.append, raising=False)
+    win.onInit()
+    assert focused == [gets_focus] and win._focus is None
