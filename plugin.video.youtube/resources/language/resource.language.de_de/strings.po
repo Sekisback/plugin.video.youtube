@@ -1046,8 +1046,8 @@ msgid "A channel's other rows"
 msgstr "Weitere Zeilen eines Kanals"
 
 msgctxt "#30323"
-msgid "Rows such as Shorts, Live and Playlists, which a channel lists above its videos. Grouped, they go in one folder; hidden, the channel opens on its videos, newest first."
-msgstr "Zeilen wie Shorts, Live und Playlists, die ein Kanal über seinen Videos zeigt. Gruppiert stehen sie in einem Ordner, ausgeblendet öffnet sich der Kanal bei seinen Videos, neueste zuerst."
+msgid "What a channel lists above its videos: its name, Search this channel, and rows such as Shorts, Live and Playlists. Grouped, they go in one folder; hidden, the channel opens on its videos, newest first, and Search this channel is in their menus."
+msgstr "Was ein Kanal über seinen Videos zeigt: seinen Namen, „Diesen Kanal durchsuchen“ und Zeilen wie Shorts, Live und Playlists. Gruppiert stehen sie in einem Ordner, ausgeblendet öffnet sich der Kanal bei seinen Videos, neueste zuerst, und „Diesen Kanal durchsuchen“ steht in ihrem Kontextmenü."
 
 msgctxt "#30324"
 msgid "Show above its videos"
@@ -1184,6 +1184,150 @@ msgstr "Gelb"
 msgctxt "#30357"
 msgid "Blue"
 msgstr "Blau"
+
+msgctxt "#30358"
+msgid "Hide Search this channel on a channel's page"
+msgstr "„Diesen Kanal durchsuchen“ auf der Kanalseite ausblenden"
+
+msgctxt "#30359"
+msgid "A channel's page then starts with its videos. Search this channel is in the menu of its videos instead."
+msgstr "Die Kanalseite beginnt dann mit den Videos. „Diesen Kanal durchsuchen“ steht stattdessen im Kontextmenü seiner Videos."
+
+msgctxt "#30360"
+msgid "Leave out of a video's menu"
+msgstr "Im Kontextmenü eines Videos weglassen"
+
+msgctxt "#30361"
+msgid "The add-on's entries to leave out of a video's context menu. Kodi's own entries, such as Queue item and Play next, stay: they are Kodi's."
+msgstr "Einträge des Add-ons, die im Kontextmenü eines Videos fehlen sollen. Kodis eigene Einträge wie „Zur Warteschlange hinzufügen“ und „Als Nächstes abspielen“ bleiben, sie gehören zu Kodi."
+
+msgctxt "#30362"
+msgid "Play (audio only or with video)"
+msgstr "Abspielen (nur Ton oder mit Bild)"
+
+msgctxt "#30363"
+msgid "Save to or remove from Watch later"
+msgstr "Zu „Später ansehen“ hinzufügen oder daraus entfernen"
+
+msgctxt "#30364"
+msgid "Subscribe or unsubscribe"
+msgstr "Abonnieren oder Abo beenden"
+
+msgctxt "#30365"
+msgid "Add to or remove from local subscriptions"
+msgstr "Zu den lokalen Abos hinzufügen oder daraus entfernen"
+
+msgctxt "#30366"
+msgid "The video's channel couldn't be found"
+msgstr "Der Kanal des Videos wurde nicht gefunden"
+
+msgctxt "#30367"
+msgid "Offer one video stream"
+msgstr "Nur einen Videostream anbieten"
+
+msgctxt "#30368"
+msgid "Players such as MPV read every stream a video's manifest offers before they start, which can take 15 to 40 seconds. This offers only the one playback starts on: the preferred codec, at the Maximum quality. It applies to every play, so Kodi's own player can't change quality then."
+msgstr "Player wie MPV lesen vor dem Start jeden Stream, den das Manifest eines Videos anbietet, das kann 15 bis 40 Sekunden dauern. Angeboten wird dann nur der Stream, mit dem die Wiedergabe startet: der bevorzugte Codec in der höchsten Qualität. Gilt für jede Wiedergabe, Kodis eigener Player kann die Qualität dann nicht wechseln."
+
+msgctxt "#30369"
+msgid "Offer one audio stream"
+msgstr "Nur eine Tonspur anbieten"
+
+msgctxt "#30370"
+msgid "Offers only the audio playback starts on: the preferred track, in the preferred format. It applies to every play, so other tracks can't be chosen then."
+msgstr "Angeboten wird nur die Tonspur, mit der die Wiedergabe startet: die bevorzugte Spur im bevorzugten Format. Gilt für jede Wiedergabe, andere Spuren lassen sich dann nicht wählen."
+
+msgctxt "#30371"
+msgid "Offer one subtitle track"
+msgstr "Nur eine Untertitelspur anbieten"
+
+msgctxt "#30372"
+msgid "Offers only one subtitle track: the first in Kodi's language, else the first. It applies to every play."
+msgstr "Angeboten wird nur eine Untertitelspur: die erste in Kodis Sprache, sonst die erste überhaupt. Gilt für jede Wiedergabe."
+
+msgctxt "#30373"
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+msgctxt "#30374"
+msgid "There is no chat for this live stream"
+msgstr "Für diesen Livestream gibt es keinen Chat"
+
+msgctxt "#30375"
+msgid "Live chat"
+msgstr "Livechat"
+
+msgctxt "#30376"
+msgid "Add to favourites"
+msgstr "Zu Favoriten hinzufügen"
+
+msgctxt "#30377"
+msgid "Remove from favourites"
+msgstr "Aus Favoriten entfernen"
+
+msgctxt "#30378"
+msgid "Favourites"
+msgstr "Favoriten"
+
+msgctxt "#30379"
+msgid "No favourites yet. Add channels, playlists and videos from their menus."
+msgstr "Noch keine Favoriten. Kanäle, Playlists und Videos lassen sich über ihr Kontextmenü hinzufügen."
+
+msgctxt "#30380"
+msgid "%s added to favourites"
+msgstr "%s zu Favoriten hinzugefügt"
+
+msgctxt "#30381"
+msgid "Add to or remove from favourites"
+msgstr "Zu Favoriten hinzufügen oder daraus entfernen"
+
+msgctxt "#30382"
+msgid "Playlists"
+msgstr "Playlists"
+
+msgctxt "#30383"
+msgid "Videos"
+msgstr "Videos"
+
+msgctxt "#30384"
+msgid "The newest uploads of the channels followed here, newest first."
+msgstr "Die neuesten Videos der lokal abonnierten Kanäle, neueste zuerst."
+
+msgctxt "#30385"
+msgid "No uploads found for the channels followed here"
+msgstr "Keine Videos der lokal abonnierten Kanäle gefunden"
+
+msgctxt "#30386"
+msgid "Read %d of %d channels so far: the rest come in the background"
+msgstr "Bisher %d von %d Kanälen gelesen, der Rest folgt im Hintergrund"
+
+msgctxt "#30387"
+msgid "Import"
+msgstr "Importieren"
+
+msgctxt "#30388"
+msgid "Import version 7's bookmarks"
+msgstr "Lesezeichen aus Version 7 importieren"
+
+msgctxt "#30389"
+msgid "Version 7 kept bookmarks per account. Its bookmarked channels go into the local subscriptions, its bookmarked videos and playlists into the favourites. Ones already there aren't added again."
+msgstr "Version 7 hat Lesezeichen je Konto gespeichert. Kanäle daraus kommen in die lokalen Abos, Videos und Playlists in die Favoriten. Was schon da ist, wird nicht noch einmal hinzugefügt."
+
+msgctxt "#30390"
+msgid "No bookmarks from version 7 found"
+msgstr "Keine Lesezeichen aus Version 7 gefunden"
+
+msgctxt "#30391"
+msgid "Added %d channels to the local subscriptions and %d favourites"
+msgstr "%d Kanäle zu den lokalen Abos und %d Favoriten hinzugefügt"
+
+msgctxt "#30392"
+msgid "Version 7's bookmarks couldn't be read"
+msgstr "Die Lesezeichen aus Version 7 konnten nicht gelesen werden"
+
+msgctxt "#30393"
+msgid "Members-only videos can't be played in this add-on yet, even for members"
+msgstr "Videos nur für Kanalmitglieder lassen sich in diesem Add-on noch nicht abspielen, auch nicht für Mitglieder"
 
 msgctxt "#30904"
 msgid "Like videos automatically"

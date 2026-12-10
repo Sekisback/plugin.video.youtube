@@ -255,6 +255,29 @@ def test_subtitle_tracks_native_asr_and_translation():
     assert [s['kind'] for s in without_asr] == ['']
 
 
+def test_no_translation_into_the_only_tracks_own_language():
+    """Only auto-generated English: an English "translation" of it brings nothing, and the automatic subtitles
+    setting would pick it over the real track. Other languages are still translated from it."""
+    player = captions([
+        {'baseUrl': 'https://www.youtube.com/api/timedtext?v=x&lang=en&kind=asr', 'languageCode': 'en',
+         'kind': 'asr', 'name': {'simpleText': 'English (auto-generated)'}},
+    ], translations=('en', 'de'))
+    subs = mpd.subtitle_tracks(player, include_asr=True, translate_to=['en', 'de'])
+    assert [(s['lang'], s['kind']) for s in subs] == [('en', 'asr'), ('de', 'translated')]
+
+
+def test_a_translation_from_another_language_is_still_offered():
+    player = captions([
+        {'baseUrl': 'https://www.youtube.com/api/timedtext?v=x&lang=fr', 'languageCode': 'fr',
+         'name': {'simpleText': 'French'}},
+        {'baseUrl': 'https://www.youtube.com/api/timedtext?v=x&lang=en&kind=asr', 'languageCode': 'en',
+         'kind': 'asr', 'name': {'simpleText': 'English (auto-generated)'}},
+    ], translations=('en',))
+    subs = mpd.subtitle_tracks(player, include_asr=True, translate_to=['en'])
+    assert [(s['lang'], s['kind']) for s in subs] == [('fr', ''), ('en', 'asr'), ('en', 'translated')]
+    assert subs[2]['url'].endswith('lang=fr&fmt=vtt&tlang=en')
+
+
 def test_subtitle_tracks_none_without_captions():
     assert mpd.subtitle_tracks({}) == []
 
@@ -411,3 +434,43 @@ def test_uploaded_subtitles_come_before_auto_generated_ones():
     ])
     subs = mpd.subtitle_tracks(player, include_asr=True, translate_to=[])
     assert [(s['lang'], s['kind']) for s in subs] == [('fr', ''), ('en', ''), ('en', 'asr')]
+
+
+def base_urls(manifest):
+    return [e.text for e in ET.fromstring(manifest).iter('{%s}BaseURL' % NS['d'])]
+
+
+def test_single_video_and_audio_offer_only_what_playback_starts_on():
+    """MPV reads every stream a manifest offers before it starts (#1670): one of each is quick."""
+    player = {'streamingData': {'adaptiveFormats': FORMATS}}
+    every = base_urls(mpd.build(player, codec='vp9'))
+    assert len(every) == 7
+    single = base_urls(mpd.build(player, codec='vp9', audio_codec='opus', single_video=True, single_audio=True))
+    # The set playback starts on is VP9's HDR one (HDR leads at the same height), at its tallest; then Opus.
+    assert [itag(url) for url in single] == ['337', '251']
+    sdr = base_urls(mpd.build(player, codec='vp9', allow_hdr=False, single_video=True, single_audio=True))
+    assert itag(sdr[0]) == '313'
+
+
+def itag(url):
+    return url.split('itag=')[1].split('&')[0]
+
+
+def test_single_video_keeps_within_the_height_given():
+    player = {'streamingData': {'adaptiveFormats': FORMATS}}
+    single = base_urls(mpd.build(player, max_height=1080, codec='vp9', single_video=True))
+    assert [itag(url) for url in single] == ['248', '251', '140']  # one video; both audio formats stay
+
+
+def test_single_audio_keeps_the_preferred_track():
+    dubbed = [
+        fmt(140, 'audio/mp4; codecs="mp4a.40.2"',
+            audioTrack={'id': 'en.4', 'displayName': 'English original', 'audioIsDefault': True}),
+        fmt(141, 'audio/mp4; codecs="mp4a.40.2"',
+            audioTrack={'id': 'de.3', 'displayName': 'German', 'audioIsDefault': False}),
+    ]
+    player = {'streamingData': {'adaptiveFormats': [FORMATS[0]] + dubbed}}
+    root = ET.fromstring(mpd.build(player, audio_pref='kodi', ui_lang='de', single_audio=True))
+    assert [s.get('lang') for s in root.findall('.//d:AdaptationSet[@contentType="audio"]', NS)] == ['de']
+    audio_only = ET.fromstring(mpd.build_audio(player, single_audio=True))
+    assert [s.get('lang') for s in audio_only.findall('.//d:AdaptationSet', NS)] == ['en']

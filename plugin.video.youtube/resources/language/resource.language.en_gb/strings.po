@@ -1047,7 +1047,7 @@ msgid "A channel's other rows"
 msgstr ""
 
 msgctxt "#30323"
-msgid "Rows such as Shorts, Live and Playlists, which a channel lists above its videos. Grouped, they go in one folder; hidden, the channel opens on its videos, newest first."
+msgid "What a channel lists above its videos: its name, Search this channel, and rows such as Shorts, Live and Playlists. Grouped, they go in one folder; hidden, the channel opens on its videos, newest first, and Search this channel is in their menus."
 msgstr ""
 
 msgctxt "#30324"
@@ -1184,6 +1184,150 @@ msgstr ""
 
 msgctxt "#30357"
 msgid "Blue"
+msgstr ""
+
+msgctxt "#30358"
+msgid "Hide Search this channel on a channel's page"
+msgstr ""
+
+msgctxt "#30359"
+msgid "A channel's page then starts with its videos. Search this channel is in the menu of its videos instead."
+msgstr ""
+
+msgctxt "#30360"
+msgid "Leave out of a video's menu"
+msgstr ""
+
+msgctxt "#30361"
+msgid "The add-on's entries to leave out of a video's context menu. Kodi's own entries, such as Queue item and Play next, stay: they are Kodi's."
+msgstr ""
+
+msgctxt "#30362"
+msgid "Play (audio only or with video)"
+msgstr ""
+
+msgctxt "#30363"
+msgid "Save to or remove from Watch later"
+msgstr ""
+
+msgctxt "#30364"
+msgid "Subscribe or unsubscribe"
+msgstr ""
+
+msgctxt "#30365"
+msgid "Add to or remove from local subscriptions"
+msgstr ""
+
+msgctxt "#30366"
+msgid "The video's channel couldn't be found"
+msgstr ""
+
+msgctxt "#30367"
+msgid "Offer one video stream"
+msgstr ""
+
+msgctxt "#30368"
+msgid "Players such as MPV read every stream a video's manifest offers before they start, which can take 15 to 40 seconds. This offers only the one playback starts on: the preferred codec, at the Maximum quality. It applies to every play, so Kodi's own player can't change quality then."
+msgstr ""
+
+msgctxt "#30369"
+msgid "Offer one audio stream"
+msgstr ""
+
+msgctxt "#30370"
+msgid "Offers only the audio playback starts on: the preferred track, in the preferred format. It applies to every play, so other tracks can't be chosen then."
+msgstr ""
+
+msgctxt "#30371"
+msgid "Offer one subtitle track"
+msgstr ""
+
+msgctxt "#30372"
+msgid "Offers only one subtitle track: the first in Kodi's language, else the first. It applies to every play."
+msgstr ""
+
+msgctxt "#30373"
+msgid "Loading…"
+msgstr ""
+
+msgctxt "#30374"
+msgid "There is no chat for this live stream"
+msgstr ""
+
+msgctxt "#30375"
+msgid "Live chat"
+msgstr ""
+
+msgctxt "#30376"
+msgid "Add to favourites"
+msgstr ""
+
+msgctxt "#30377"
+msgid "Remove from favourites"
+msgstr ""
+
+msgctxt "#30378"
+msgid "Favourites"
+msgstr ""
+
+msgctxt "#30379"
+msgid "No favourites yet. Add channels, playlists and videos from their menus."
+msgstr ""
+
+msgctxt "#30380"
+msgid "%s added to favourites"
+msgstr ""
+
+msgctxt "#30381"
+msgid "Add to or remove from favourites"
+msgstr ""
+
+msgctxt "#30382"
+msgid "Playlists"
+msgstr ""
+
+msgctxt "#30383"
+msgid "Videos"
+msgstr ""
+
+msgctxt "#30387"
+msgid "Import"
+msgstr ""
+
+msgctxt "#30388"
+msgid "Import version 7's bookmarks"
+msgstr ""
+
+msgctxt "#30389"
+msgid "Version 7 kept bookmarks per account. Its bookmarked channels go into the local subscriptions, its bookmarked videos and playlists into the favourites. Ones already there aren't added again."
+msgstr ""
+
+msgctxt "#30390"
+msgid "No bookmarks from version 7 found"
+msgstr ""
+
+msgctxt "#30391"
+msgid "Added %d channels to the local subscriptions and %d favourites"
+msgstr ""
+
+msgctxt "#30392"
+msgid "Version 7's bookmarks couldn't be read"
+msgstr ""
+
+msgctxt "#30384"
+msgid "The newest uploads of the channels followed here, newest first."
+msgstr ""
+
+msgctxt "#30385"
+msgid "No uploads found for the channels followed here"
+msgstr ""
+
+msgctxt "#30386"
+msgid "Read %d of %d channels so far: the rest come in the background"
+msgstr ""
+
+msgctxt "#30393"
+msgid "Members-only videos can't be played in this add-on yet, even for members"
 msgstr ""
 
 msgctxt "#30904"

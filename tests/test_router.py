@@ -8,7 +8,7 @@ import xbmcaddon
 import xbmcgui
 import xbmcplugin
 
-from resources.lib.youtube import parser, router
+from resources.lib.youtube import pages, parser, router
 
 
 def run(path, query=''):
@@ -52,7 +52,7 @@ def test_menu_customisation_order_hidden_pinned_and_shorts(monkeypatch):
     plugin._save_state({'menu': {'order': ['FEtopics', 'search'], 'hidden': ['search'],
                                  'pinned': [{'id': 'UCpinned', 'title': 'Pinned', 'thumb': ''}]}})
     entries, channels = plugin.menu_entries()
-    assert [e['id'] for e in entries] == ['FEtopics', 'shorts', 'local_subscriptions', 'UCpinned']
+    assert [e['id'] for e in entries] == ['FEtopics', 'shorts', 'local_subscriptions', 'favourites', 'UCpinned']
     assert [c['id'] for c in channels] == ['UCgrian']
     xbmcaddon.SETTINGS['hide_shorts'] = True
     entries, _ = plugin.menu_entries()
@@ -637,6 +637,36 @@ def test_a_channel_offers_search_this_channel_on_top(monkeypatch):
     assert url == router.url_for('channel/search/new', id='UCchan', title='Chan')
 
 
+def test_search_this_channel_can_move_to_the_videos_menus(monkeypatch):
+    """With hide_channel_search, a channel's page starts with its videos, and their menus offer the search."""
+    xbmcaddon.SETTINGS[router.HIDE_CHANNEL_SEARCH] = True
+    page = _channel_page()
+    for shelf in page['shelves']:
+        for item in shelf['items']:
+            item.update(channel_id='UCchan', channel='Chan')
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    run('browse', '?id=UCchan&title=Chan').dispatch()
+    assert not [url for url, _, _ in xbmcplugin.ITEMS if 'channel/search' in url]
+    videos = [li for url, li, _ in xbmcplugin.ITEMS if '/play/' in url]
+    entry = ('str30343', 'RunPlugin(%s)' % router.url_for('channel/search/new', id='UCchan', title='Chan'))
+    assert videos and all(entry in li.context_menu for li in videos)
+
+
+def test_videos_menus_have_no_channel_search_while_the_page_shows_it(monkeypatch):
+    _open_channel(monkeypatch)
+    assert not [li for url, li, _ in xbmcplugin.ITEMS
+                if '/play/' in url and any('channel/search' in action for _, action in li.context_menu)]
+
+
+def test_search_this_channel_from_a_menu_asks_and_opens_the_results(monkeypatch):
+    calls = []
+    monkeypatch.setattr(xbmcgui.Dialog, 'input', lambda self, heading, *a, **k: 'mars')
+    monkeypatch.setattr(xbmc, 'executebuiltin', calls.append)
+    router.Plugin(['plugin://plugin.video.youtube/channel/search/new', '-1', '?id=UCchan&title=Chan']).dispatch()
+    assert calls == ['Container.Update(%s)' % router.url_for('channel/search', id='UCchan', q='mars', title='Chan')]
+
+
 def test_search_this_channel_asks_and_opens_the_results(monkeypatch):
     calls = []
     monkeypatch.setattr(xbmcgui.Dialog, 'input', lambda self, heading, *a, **k: 'phone')
@@ -678,11 +708,78 @@ def test_a_channels_other_rows_can_go_in_one_folder(monkeypatch):
     and opens a listing of just those rows."""
     listed = _open_channel(monkeypatch, mode=router.CHANNEL_ROWS_GROUP)
     assert listed == [('str30327 (2)', True), ('newestxxxxx', False), ('olderxxxxxx', False)]
-    more_url = xbmcplugin.ITEMS[1][0]  # after Search this channel
+    assert not [url for url, _, _ in xbmcplugin.ITEMS if 'channel/search' in url]  # it went in the folder
+    more_url = xbmcplugin.ITEMS[0][0]
     assert more_url == router.url_for('browse', id='UCchan', rows=1, title='Chan')
     xbmcplugin.reset()
     assert _open_channel(monkeypatch, '?' + more_url.split('?', 1)[1]) == [
         ('For You', True), ('Past live streams', True)]
+
+
+CHANNEL_HEADER = {'kind': 'channel', 'title': 'Chan', 'plot_lines': ['@chan'], 'thumb': '', 'fanart': ''}
+
+
+def _open_channel_with_header(monkeypatch, query='?id=UCchan&title=Chan', mode=None):
+    """A channel's page with its name entry: every item listed, as (label, url)."""
+    if mode is not None:
+        xbmcaddon.SETTINGS['channel_rows'] = mode
+    page = dict(_channel_page(), header=CHANNEL_HEADER)
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    xbmcplugin.reset()
+    run('browse', query).dispatch()
+    return [(li.label, url) for url, li, _ in xbmcplugin.ITEMS]
+
+
+def kinds(listed):
+    """Each listed item as name (the channel's name entry), search, more (the folder), a row's title or a video."""
+    def kind(label, url):
+        if label == '[B]Chan[/B]':
+            return 'name'
+        if 'channel/search' in url:
+            return 'search'
+        if 'rows=1' in url:
+            return 'more'
+        return label if '/play/' not in url else 'video'
+    return [kind(label, url) for label, url in listed]
+
+
+def test_a_channels_name_and_search_follow_its_other_rows(monkeypatch):
+    """#1671: shown, they're above the rows; grouped, in the More from this channel folder, first; hidden, left
+    out, and Search this channel is in the videos' menus."""
+    assert kinds(_open_channel_with_header(monkeypatch)) == [
+        'name', 'search', 'For You', 'Past live streams', 'video', 'video']
+    grouped = _open_channel_with_header(monkeypatch, mode=router.CHANNEL_ROWS_GROUP)
+    assert kinds(grouped) == ['more', 'video', 'video']
+    folder = '?' + grouped[0][1].split('?', 1)[1]
+    assert kinds(_open_channel_with_header(monkeypatch, folder)) == ['name', 'search', 'For You', 'Past live streams']
+    assert kinds(_open_channel_with_header(monkeypatch, mode=router.CHANNEL_ROWS_HIDE)) == ['video', 'video']
+    assert router.channel_search_in_menus()
+
+
+def test_hide_channel_search_still_moves_search_to_the_menus_when_grouped(monkeypatch):
+    xbmcaddon.SETTINGS[router.HIDE_CHANNEL_SEARCH] = True
+    grouped = _open_channel_with_header(monkeypatch, mode=router.CHANNEL_ROWS_GROUP)
+    folder = '?' + grouped[0][1].split('?', 1)[1]
+    assert kinds(_open_channel_with_header(monkeypatch, folder)) == ['name', 'For You', 'Past live streams']
+    assert router.channel_search_in_menus()
+
+
+def test_search_stays_off_the_menus_while_a_channel_page_shows_it():
+    xbmcaddon.SETTINGS['channel_rows'] = router.CHANNEL_ROWS_GROUP
+    assert not router.channel_search_in_menus()
+
+
+def test_other_pages_keep_their_name_entry_whatever_channel_rows_says(monkeypatch):
+    xbmcaddon.SETTINGS['channel_rows'] = router.CHANNEL_ROWS_HIDE
+    header = dict(CHANNEL_HEADER, kind='playlist', title='A playlist')
+    page = {'header': header, 'tabs': [], 'continuation': None,
+            'shelves': [{'title': '', 'items': [video('aaaaaaaaaaa')], 'continuation': None, 'shorts': False,
+                         'endpoint': None}]}
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: {})
+    monkeypatch.setattr(parser, 'parse_page', lambda resp: page)
+    run('browse', '?id=VLPLx').dispatch()
+    assert xbmcplugin.ITEMS[0][1].label == '[B]A playlist[/B]'
 
 
 def test_a_channels_other_rows_show_above_its_videos_by_default(monkeypatch):
@@ -880,6 +977,38 @@ def test_play_serves_a_dash_manifest(monkeypatch):
     assert 'inputstream.adaptive.play_timeshift_buffer' not in li.properties
 
 
+def test_play_offers_single_streams_for_external_players(monkeypatch):
+    """#1670: with the single stream settings, the served manifest holds one video (within Maximum quality) and
+    one audio stream; MPV reads every stream offered before it starts."""
+    from test_mpd import FORMATS, base_urls, itag
+
+    from resources.lib.youtube import kodi
+    monkeypatch.setitem(xbmcaddon.SETTINGS, 'max_quality', 1080)
+    monkeypatch.setitem(xbmcaddon.SETTINGS, 'codec', 'vp9')
+    monkeypatch.setitem(xbmcaddon.SETTINGS, router.SINGLE_VIDEO, True)
+    monkeypatch.setitem(xbmcaddon.SETTINGS, router.SINGLE_AUDIO, True)
+    resp = {'streamingData': {'adaptiveFormats': FORMATS}, 'videoDetails': {'videoId': 'abcdefghijk', 'title': 'T'}}
+    ok, _ = play(PlayerApi(resp), monkeypatch)
+    with open(kodi.temp_file('abcdefghijk.mpd'), encoding='utf-8') as handle:
+        streams = [itag(url) for url in base_urls(handle.read()) if 'itag=' in url]
+    assert ok and len(streams) == 2 and streams[0] == '248'  # VP9 at 1080p, and the one allowed audio stream
+    assert streams[1] in ('140', '251')
+
+
+def test_one_subtitle_prefers_kodis_language():
+    subs = [{'lang': 'fr'}, {'lang': 'en-US'}, {'lang': 'en'}]
+    assert router.one_subtitle(subs, 'en') == [{'lang': 'en-US'}]
+    assert router.one_subtitle(subs, 'de') == [{'lang': 'fr'}]
+    assert router.one_subtitle([], 'en') == []
+
+
+def test_maximum_quality_cuts_the_manifest_only_where_isa_cant_or_with_one_video_stream():
+    assert router.manifest_height(1080, single_video=False) == 0  # ISA keeps within it
+    assert router.manifest_height(360, single_video=False) == 360
+    assert router.manifest_height(1080, single_video=True) == 1080
+    assert router.manifest_height(0, single_video=True) == 0
+
+
 def frame_rate_play(monkeypatch, reads):
     """Play a 24 fps video with `reads` answering the index reads; the served frame rates and the reads."""
     from test_mpd import FORMATS, fmt
@@ -1027,6 +1156,12 @@ def test_bot_check_gets_its_own_message():
     assert message == 'str30183'  # the stub's stand-in for the string that names the VPN
 
 
+def test_members_only_gets_its_own_message():
+    from resources.lib.youtube.innertube import InnerTubeError
+    message = router._player_error_message(InnerTubeError('Join this channel...', members_only=True))
+    assert message == 'str30393'
+
+
 def test_other_playability_reasons_are_shown_as_given():
     from resources.lib.youtube.innertube import InnerTubeError
     assert router._player_error_message(InnerTubeError('Video unavailable')) == 'Video unavailable'
@@ -1088,6 +1223,47 @@ def test_play_choose_quality_of_a_live_stream_plays_one_variant(monkeypatch):
     with open(kodi.temp_file('abcdefghijk.m3u8'), encoding='utf-8') as handle:
         served = handle.read()
     assert 'itag/233' in served and 'itag/300' in served and 'itag/301' not in served
+
+
+def menu_item(**extra):
+    return dict({'live': False, 'short': False, 'channel': 'C'}, **extra)
+
+
+def test_every_switchable_menu_entry_has_a_setting_option():
+    """The entries the menu_hidden setting can leave out are those settings.xml offers, in the same order."""
+    import os
+    import xml.etree.ElementTree as ET
+    path = os.path.join(os.path.dirname(router.__file__), '..', '..', 'settings.xml')
+    setting = next(s for s in ET.parse(path).getroot().iter('setting') if s.get('id') == router.MENU_SETTING)
+    assert tuple(o.text for o in setting.iter('option')) == router.MENU_ENTRIES
+    keys = {key for key, _ in router._video_menu_entries(menu_item(), 'abcdefghijk', 'UCc', signed_in=True,
+                                                         subscribed=set(), local=set())}
+    keys |= {key for key, _ in router._video_menu_entries(menu_item(live=True), 'abcdefghijk', None)}
+    keys.add('favourite')  # added by _video_menu, given the favourites (see favourite_entry)
+    assert keys - {None} == set(router.MENU_ENTRIES)
+
+
+def test_video_menu_leaves_out_the_entries_the_setting_names():
+    xbmcaddon.SETTINGS[router.MENU_SETTING] = 'related|chapters|play_mode|nonsense'
+    hidden = router.hidden_menu_entries()
+    assert hidden == {'related', 'chapters', 'play_mode'}
+    full = router._video_menu(menu_item(), 'abcdefghijk', 'UCc')
+    menu = router._video_menu(menu_item(), 'abcdefghijk', 'UCc', hidden=hidden)
+    left_out = [label for label, _ in full if (label, _) not in menu]
+    assert left_out == ['str30240', 'str30104', 'str30139'] and menu[0][0] == 'str30184'
+
+
+def test_nothing_is_left_out_by_default():
+    assert router.hidden_menu_entries() == frozenset()
+
+
+def test_listed_videos_follow_the_menu_setting(monkeypatch):
+    xbmcaddon.SETTINGS[router.MENU_SETTING] = 'related'
+    plugin = run('browse', '?id=FEtopics')
+    plugin._render_items([video('aaaaaaaaaaa')])
+    _, li, _ = xbmcplugin.ITEMS[-1]
+    assert not any('related' in action for _, action in li.context_menu)
+    assert any('choose=1' in action for _, action in li.context_menu)
 
 
 def test_video_menu_offers_play_at_a_chosen_quality():
@@ -1538,6 +1714,46 @@ def test_library_starts_with_your_videos_when_signed_in(monkeypatch):
     monkeypatch.setattr(router.Plugin, '_signed_in', lambda self: False)
     run('browse', '?id=FElibrary').dispatch()
     assert not [u for u, _, _ in xbmcplugin.ITEMS if 'FEmy_videos' in u]
+
+
+def your_videos_pages(monkeypatch, uploads):
+    """Pages by id for Your videos: My videos empty, the Playlists page naming the account's channel through Watch
+    later, and that channel's page with a Videos row of `uploads` (none: no such row)."""
+    def shelf(items, endpoint=None, continuation=None):
+        return {'title': '', 'items': items, 'continuation': continuation, 'shorts': False, 'endpoint': endpoint}
+
+    watch_later = parser._item_base('playlist', 'Watch later', '', {'type': 'browse', 'browse_id': 'VLWL'})
+    watch_later.update(id='WL', channel_id='UCme')
+    channel_rows = [shelf([video('foryouxxxxx')])]
+    if uploads:
+        channel_rows.append(shelf([video(v) for v in uploads], {'type': 'browse', 'browse_id': 'UCme',
+                                                                 'params': pages.VIDEOS_ROW_PARAMS + 'cAI'}, 'MORE'))
+    by_id = {'FEmy_videos': {'header': None, 'tabs': [], 'continuation': None, 'shelves': [], 'message': 'Empty'},
+             'FEplaylist_aggregation': {'header': None, 'tabs': [], 'continuation': None,
+                                        'shelves': [shelf([watch_later])]},
+             'UCme': {'header': None, 'tabs': [], 'continuation': None, 'shelves': channel_rows}}
+    xbmcaddon.SETTINGS['pages_per_listing'] = 1
+    monkeypatch.setattr(router.Plugin, 'fetch', lambda self, desc, use_cache=True: desc)
+    monkeypatch.setattr(parser, 'parse_page', lambda desc: by_id[desc['id']])
+
+
+def test_your_videos_lists_the_accounts_channel_uploads_when_my_videos_is_empty(monkeypatch):
+    """#1666: YouTube's TV client answers My videos with "Videos you upload to YouTube will appear here" even for
+    an account with uploads; the account's own channel lists them."""
+    your_videos_pages(monkeypatch, ['upload1xxxx', 'upload2xxxx'])
+    run('browse', '?id=FEmy_videos').dispatch()
+    listed = [url for url, _, _ in xbmcplugin.ITEMS]
+    assert [u.split('v=')[1] for u in listed if '/play/' in u] == ['upload1xxxx', 'upload2xxxx']
+    assert 'ctoken=MORE' in listed[-1]  # pages on through the Videos row
+
+
+def test_your_videos_keeps_youtubes_message_when_the_channel_has_no_uploads(monkeypatch):
+    import xbmcgui
+    your_videos_pages(monkeypatch, [])
+    del xbmcgui.NOTIFICATIONS[:]
+    run('browse', '?id=FEmy_videos').dispatch()
+    assert not [u for u, _, _ in xbmcplugin.ITEMS if '/play/' in u]
+    assert 'Empty' in str(xbmcgui.NOTIFICATIONS)
 
 
 def _playlist(playlist_id, channel_id):
