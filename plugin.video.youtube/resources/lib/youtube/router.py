@@ -27,6 +27,7 @@ from . import (
     icons,
     kodi,
     livechat,
+    livedash,
     localfeed,
     localsubs,
     maintenance,
@@ -38,11 +39,13 @@ from . import (
     qr,
     rating,
     relay,
+    sabr,
+    seekpreview,
     sponsorblock,
     v7bookmarks,
     watchlater,
 )
-from .innertube import WATCH_LATER, InnerTube, InnerTubeError
+from .innertube import TV, WATCH_LATER, InnerTube, InnerTubeError
 
 BASE_URL = 'plugin://%s/' % kodi.ADDON_ID
 ROW_PAGES = 3  # pages of rows per listing at least: one page holds only three or four rows
@@ -392,6 +395,16 @@ def _is_live(resp):
         data.get('hlsManifestUrl') and not any(f.get('initRange') for f in data.get('adaptiveFormats', [])))
 
 
+# The player client whose live HLS carries the sound in each variant's own segments.
+MUXED_LIVE_CLIENT = 'android'
+
+
+def _demuxed_hls(resp):
+    """Whether a live stream's HLS keeps its sound apart: video-only variants, the sound as separate renditions
+    of packed audio (AAC with an ID3 timestamp, segment by segment). The Apple clients get it that way."""
+    return '/demuxed/1/' in (resp.get('streamingData', {}).get('hlsManifestUrl') or '')
+
+
 def _subtitle_languages(hl):
     """Languages to offer machine-translated captions in: the setting (or Kodi's language) plus extras."""
     languages = [x.strip() for x in (kodi.setting('subs_translate').strip() or hl).split(',')]
@@ -445,10 +458,12 @@ def _audio_codecs():
     return [c for c in kodi.setting('audio_codecs').split(',') if c in mpd.SUPPORTED_AUDIO]
 
 
-def _subtitles(resp, hl):
-    """The caption tracks the Subtitles settings ask for; only one with the single_subtitle setting."""
+def _subtitles(resp, hl, fmt=None):
+    """The caption tracks the Subtitles settings ask for, in their format unless `fmt` names one; only one with
+    the single_subtitle setting."""
     subs = mpd.subtitle_tracks(resp, kodi.setting_bool('subs_asr'), _subtitle_languages(hl),
-                               mode=kodi.setting('subs_mode') or 'all', fmt=kodi.setting('subs_format') or 'vtt')
+                               mode=kodi.setting('subs_mode') or 'all',
+                               fmt=fmt or kodi.setting('subs_format') or 'vtt')
     return one_subtitle(subs, hl) if kodi.setting_bool(SINGLE_SUBTITLE) else subs
 
 
@@ -1230,6 +1245,7 @@ class Plugin(pages.Pages):
         row = pages.videos_row(pages.visible_shelves(parser.parse_page(self.fetch(desc))), channel_id) \
             if channel_id else None
         if not row:
+            kodi.log('Your videos: %s' % ('no videos on the own channel page' if channel_id else 'no own channel'))
             return self.render(your_videos, browse_id=icons.YOUR_VIDEOS)
         items, token = self._more_pages('browse', row['items'], row['continuation'])
         self._render_items(items, browse_id=channel_id)
@@ -1239,9 +1255,20 @@ class Plugin(pages.Pages):
         return None
 
     def _own_channel_id(self):
-        """The signed-in account's channel, as its Playlists page gives it (see own_channel), or None."""
+        """The signed-in account's channel, or None: as its Playlists page gives it (see own_channel), else from
+        the handle of the identity signed in (see _own_channel_by_handle)."""
         page = parser.parse_page(self.fetch({'ep': 'browse', 'id': PLAYLISTS_PAGE}))
-        return own_channel([item for shelf in page['shelves'] for item in shelf['items']])
+        channel_id = own_channel([item for shelf in page['shelves'] for item in shelf['items']])
+        return channel_id or self._own_channel_by_handle()
+
+    def _own_channel_by_handle(self):
+        """The signed-in identity's channel from its handle, when the Playlists page names none: with a Brand
+        Account, Watch later and Liked videos may not carry the brand's channel (#1666)."""
+        handle = self.api.own_channel_handle()
+        channel_id = self.api.resolve_channel(handle) if handle else None
+        kodi.log('Your videos: the Playlists page names no own channel; by handle: %s'
+                 % ('found' if channel_id else 'resolved none' if handle else 'no handle'))
+        return channel_id
 
     def _mix_items(self, playlist_id, token=None):
         """A Mix (RD...) is generated per viewer and has no playlist page: browse VLRD... is rejected.
@@ -1806,26 +1833,29 @@ class Plugin(pages.Pages):
         if kodi.setting_bool('external_default') and not self.params.get('kodi'):
             return self._resolve_for_external_player(video_id)
         self.mode = playback.take_mode(video_id)
+        player_url = None
         try:
             resp, client = self.api.player(video_id)
         except (InnerTubeError, http.HTTPError) as exc:
             kodi.log('no streams for %s: %s' % (video_id, exc))
-            return self._fail_resolve(_player_error_message(exc))
+            resp, player_url = self._tv_fallback(video_id)
+            if resp is None:
+                return self._fail_resolve(_player_error_message(exc))
+            client = TV
         live = _is_live(resp)
-        if self._wants_audio_only(live):
-            path, mime = self._audio_source(video_id, resp, client['ua'], live)
-        elif self.params.get('choose'):
-            path, mime = self._chosen_source(video_id, resp, client['ua'], live)
-            if path is False:  # the viewer cancelled the choice
-                xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem(offscreen=True))
-                return None
-        else:
-            path, mime = self._stream_source(video_id, resp, client['ua'], live)
-        if not path:
+        if live and client is not TV:
+            resp, client = self._muxed_live(video_id, resp, client)
+        # The TV player's streams play only through inputstream.sabr, whatever the SABR playback setting.
+        sabr_wanted = player_url is not None or self._wants_sabr(live)
+        li = self._sabr_item(video_id, resp, client, player_url) if sabr_wanted else None
+        if li is None and player_url is None:
+            li = self._adaptive_item(video_id, resp, client, live)
+        if li is False:  # the viewer cancelled the choice of quality
+            xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem(offscreen=True))
+            return None
+        if li is None:
             return self._fail_resolve(kodi.string(30120))
-        li = _stream_item(path, mime, client['ua'], from_start=live and bool(self.params.get('from_start')))
-        if not self.params.get('choose'):
-            _cap_resolution(li)
+        path = li.getPath()
         self._apply_details(li, parser.video_details(resp))
         if not live:
             sponsorblock.apply(li, video_id)
@@ -1837,7 +1867,7 @@ class Plugin(pages.Pages):
         auto_like = kodi.setting_bool('auto_like')
         if self.api.signed_in() and (report or rating.enabled() or watch_later or auto_like):
             history.publish(video_id, path, report=report, watch_later=watch_later, live=live)
-        overlay.expect(video_id, path, live)
+        overlay.expect(video_id, path, live, None if live else seekpreview.board(resp))
         xbmcplugin.setResolvedUrl(self.handle, True, li)
 
     def overlay(self):
@@ -1903,6 +1933,99 @@ class Plugin(pages.Pages):
         li.setMimeType('video/mp4')
         xbmcplugin.setResolvedUrl(self.handle, True, li)
 
+    def _adaptive_item(self, video_id, resp, client, live):
+        """The ListItem inputstream.adaptive plays: the sound only, a chosen quality or every quality. False when
+        the viewer cancels the choice of quality, None with nothing to play."""
+        ua = client['ua']
+        if self._wants_audio_only(live):
+            path, mime = self._audio_source(video_id, resp, ua, live)
+        elif self.params.get('choose'):
+            path, mime = self._chosen_source(video_id, resp, ua, live)
+            if path is False:
+                return False
+        else:
+            path, live_ua = self._live_dash(video_id, resp, client) if live else (None, None)
+            if path:
+                mime, ua = DASH_MIME, live_ua
+            else:
+                path, mime = self._stream_source(video_id, resp, ua, live)
+        if not path:
+            return None
+        li = _stream_item(path, mime, ua, from_start=live and bool(self.params.get('from_start')))
+        if not self.params.get('choose'):
+            _cap_resolution(li)
+            if live:
+                # ISA's adaptive start picks a live stream's quality by a guess at the bandwidth and, on Kodi 21,
+                # stays there: 480p30 of a 1080p60 stream. Fixed resolution plays the best within the cap.
+                li.setProperty(ISA + '.stream_selection_type', 'fixed-res')
+        return li
+
+    def _wants_sabr(self, live):
+        """Whether to play through inputstream.sabr what the app clients offer: with the experimental SABR
+        playback setting on (see sabr.py), where it can (see _can_play_sabr)."""
+        return kodi.setting_bool(sabr.SETTING) and self._can_play_sabr(live)
+
+    def _can_play_sabr(self, live):
+        """Whether inputstream.sabr can play this: a video played with its picture at every quality, with
+        inputstream.sabr installed and the service running to answer its reloads."""
+        if live or self.params.get('choose') or self._wants_audio_only(live):
+            return False
+        port = xbmcgui.Window(10000).getProperty(http.PORT_PROPERTY)
+        return bool(port) and sabr.installed()
+
+    def _tv_fallback(self, video_id):
+        """When the app clients refused the video: the signed-in TV player's response and its player script's
+        address (see InnerTube.player_tv). The TV player takes the sign-in, so it plays what the account may watch
+        (members-only and age-restricted videos), but only over SABR, from an address whose n inputstream.sabr
+        solves. So it's asked only while signed in, for a video inputstream.sabr can play (whatever the SABR
+        playback setting: this plays only what would otherwise not play at all), from a version that solves n.
+        (None, None) otherwise, or when the TV player has no SABR address for it either."""
+        if not (self.api.signed_in() and self._can_play_sabr(False) and sabr.solves_n()):
+            return None, None
+        try:
+            resp, player_url = self.api.player_tv(video_id)
+        except (InnerTubeError, http.HTTPError) as exc:
+            kodi.log('the TV player refused %s too: %s' % (video_id, exc))
+            return None, None
+        status = resp.get('playabilityStatus', {})
+        if status.get('status') != 'OK' or _is_live(resp) or not player_url or not sabr.streaming(resp)[0]:
+            kodi.log('the TV player gave %s for %s' % (status.get('status'), video_id))
+            return None, None
+        kodi.log('playing %s from the signed-in TV player' % video_id)
+        return resp, player_url
+
+    def _sabr_item(self, video_id, resp, client, player_url=None):
+        """The ListItem inputstream.sabr plays, with the formats the playback settings allow and the caption
+        tracks as subtitle files; None when the response has no SABR address or nothing usable. `player_url`
+        names the player script whose n inputstream.sabr solves, for an address that carries n."""
+        formats = resp.get('streamingData', {}).get('adaptiveFormats', [])
+        videos = sabr.videos(formats, kodi.setting_int('max_quality'), kodi.setting('codec') or 'any',
+                             kodi.setting_bool('allow_hdr'))
+        audios = sabr.audios(formats, _audio_codecs(), kodi.setting_bool('audio_surround'))
+        if not videos or not audios:
+            return None
+        audio = sabr.start_audio(audios, kodi.setting('audio_track') or 'original', self.api.hl,
+                                 kodi.setting('audio_codec') or 'any')
+        port = xbmcgui.Window(10000).getProperty(http.PORT_PROPERTY)
+        li = sabr.list_item(resp, client, videos, audios, sabr.start_video(videos), audio,
+                            sabr.reload_address(port, video_id, client['key']), player_url)
+        if li is None:
+            kodi.log('no SABR address for %s, playing it with inputstream.adaptive' % video_id)
+            return None
+        kodi.log('playing %s through inputstream.sabr (%s, %d video and %d audio formats)'
+                 % (video_id, client['key'], len(videos), len(audios)))
+        li.setSubtitles(self._sabr_subtitles(video_id, resp, client['ua'], port))
+        return li
+
+    def _sabr_subtitles(self, video_id, resp, ua, port):
+        """The caption tracks as WebVTT files from the service (Kodi reads no TTML file), each named with its
+        language so Kodi shows it."""
+        subs = _subtitles(resp, self.api.hl, fmt='vtt')
+        languages = [sub['lang'] for sub in subs]
+        _proxy_subtitles(video_id, subs, ua, port)
+        return ['http://127.0.0.1:%s/sub/%s/%d.%s.vtt' % (port, video_id, index, lang)
+                for index, lang in enumerate(languages)]
+
     def _wants_audio_only(self, live):
         """Whether to play the sound only: when asked to (by a menu, or audio=1 in the URL), or by the Audio
         only setting unless this play asked for the picture or for a quality. Live streams always play with
@@ -1918,6 +2041,49 @@ class Plugin(pages.Pages):
     def _fail_resolve(self, message):
         self._notify(message, error=True)
         xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem(offscreen=True))
+
+    def _muxed_live(self, video_id, resp, client):
+        """A live stream from the Android client when the one in hand keeps its sound apart (see _demuxed_hls):
+        inputstream.adaptive on Kodi 21 can't line packed audio up with the video, so the stream plays without
+        sound. The Android client's variants carry their sound in the same MPEG-TS segments. What's in hand
+        when that client has no such stream."""
+        if not _demuxed_hls(resp) or client.get('key') == MUXED_LIVE_CLIENT:
+            return resp, client
+        try:
+            other, other_client = self.api.player_as(video_id, MUXED_LIVE_CLIENT)
+        except (InnerTubeError, http.HTTPError) as exc:
+            kodi.log('live %s: no %s stream (%s)' % (video_id, MUXED_LIVE_CLIENT, exc))
+            return resp, client
+        if other and _is_live(other) and other.get('streamingData', {}).get('hlsManifestUrl') \
+                and not _demuxed_hls(other):
+            kodi.log('live %s: playing the %s stream, its sound in the video segments' % (video_id, MUXED_LIVE_CLIENT))
+            return other, other_client
+        return resp, client
+
+    def _live_dash(self, video_id, resp, client):
+        """(path, user agent) of a live stream's DASH manifest from the service, with the last hours to rewind,
+        when the Live streams setting asks for it (see livedash); (None, None) to play its HLS instead. It's built
+        from the Android client's formats, asked for when the response in hand is another client's."""
+        if not livedash.wanted():
+            return None, None
+        port = xbmcgui.Window(10000).getProperty(http.PORT_PROPERTY)
+        if not port or relay.enabled():  # the relay rewrites no SegmentTemplate address
+            kodi.log('live DASH: %s, playing HLS' % ('no service' if not port else 'through the relay'))
+            return None, None
+        if client.get('key') != livedash.CLIENT:
+            resp, client = self._live_client(video_id)
+        path = livedash.prepare(video_id, resp, client['ua'], port) if resp else None
+        return (path, client['ua']) if path else (None, None)
+
+    def _live_client(self, video_id):
+        """(player response, client) of a live stream from the client livedash builds from; (None, None) if it
+        has none."""
+        try:
+            resp, client = self.api.player_as(video_id, livedash.CLIENT)
+        except (InnerTubeError, http.HTTPError) as exc:
+            kodi.log('live DASH: no %s stream for %s (%s)' % (livedash.CLIENT, video_id, exc))
+            return None, None
+        return (resp, client) if resp and _is_live(resp) else (None, None)
 
     def _stream_source(self, video_id, resp, ua, live):
         """(path, mime) to play: the local DASH manifest, else YouTube's HLS manifest, else (None, None)."""
@@ -2239,8 +2405,12 @@ class Plugin(pages.Pages):
         xbmc.executebuiltin('Container.Refresh')
 
     def rate(self):
-        """Rate in a video's context menu."""
-        rating.from_menu(self.params['v'], self.api)
+        """Rate in a video's context menu; with status=LIKE or DISLIKE, a player's one-press button."""
+        status = self.params.get('status', '').upper()
+        if status in ('LIKE', 'DISLIKE'):
+            rating.toggle(self.params['v'], status, self.api)
+        else:
+            rating.from_menu(self.params['v'], self.api)
 
     def refresh(self):
         """Load the listing again from YouTube: pages are cached for a while, so drop the cache first."""

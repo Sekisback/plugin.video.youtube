@@ -9,6 +9,7 @@ import re
 import shutil
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
@@ -22,6 +23,7 @@ from . import (
     history,
     http,
     kodi,
+    livedash,
     localfeed,
     localsubs,
     migrate,
@@ -31,11 +33,12 @@ from . import (
     rating,
     related,
     relay,
+    sabr,
     sponsorblock,
     watchlater,
     widescreen,
 )
-from .innertube import InnerTubeError
+from .innertube import InnerTube, InnerTubeError
 
 PORT_PROPERTY = http.PORT_PROPERTY
 # Default port: not 50152, the default of earlier plugin.video.youtube versions, and above Linux's ephemeral
@@ -48,9 +51,13 @@ HLS_PLAYLIST = re.compile(r'^/hls/([A-Za-z0-9_-]{11})\.m3u8$')
 # Files written for the player: (path pattern, file name for the video id, content type)
 SERVED = ((MANIFEST, '%s.mpd', 'application/dash+xml'),
           (HLS_PLAYLIST, '%s.m3u8', 'application/vnd.apple.mpegurl'))
-SUBTITLE = re.compile(r'^/sub/([A-Za-z0-9_-]{11})/(\d+)\.(vtt|ttml)$')
+# A caption track: /sub/<video id>/<index>[.<language>].<format>; the language is only for Kodi, which reads
+# an external subtitle's language from its name (SABR playback hands them over as files).
+SUBTITLE = re.compile(r'^/sub/([A-Za-z0-9_-]{11})/(\d+)(?:\.[\w-]+)?\.(vtt|ttml)$')
 AVATAR = re.compile(r'^%s(UC[\w-]{22})$' % art.AVATAR_PATH)
 WIDESCREEN = re.compile(r'^%s([\w-]{11})$' % widescreen.PATH)
+LIVE_MANIFEST = re.compile(r'^%s([\w-]{11})\.mpd$' % livedash.PATH)
+SABR_RELOAD = re.compile(r'^%s([\w-]{11})/(\w+)$' % sabr.PATH)
 # Per subtitle format: (Content-Type, how a real track starts, the empty track sent instead of an error).
 SUBTITLE_REPLIES = {
     'vtt': ('text/vtt; charset=utf-8', (b'WEBVTT',), b'WEBVTT\n\n'),
@@ -95,9 +102,17 @@ class _Handler(BaseHTTPRequestHandler):
         if avatar:
             self._redirect_to_avatar(avatar.group(1))
             return
+        reload = SABR_RELOAD.match(path)
+        if reload:
+            self._reply_sabr_reload(reload.group(1), reload.group(2))
+            return
         wide = WIDESCREEN.match(path)
         if wide:
             self._redirect_to_image(widescreen.picture(wide.group(1)))
+            return
+        live = LIVE_MANIFEST.match(path)
+        if live:
+            self._reply_live_manifest(live.group(1))
             return
         for pattern, name, content_type in SERVED:
             match = pattern.match(path)
@@ -141,6 +156,29 @@ class _Handler(BaseHTTPRequestHandler):
         with open(path, 'rb') as handle:
             self._reply(handle.read(), content_type)
 
+    def _reply_sabr_reload(self, video_id, client_key):
+        """A fresh SABR address for inputstream.sabr (see sabr.py), from the client that gave the first."""
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        kodi.log('SABR reload for %s (%s)' % (video_id, query.get('reason', ['?'])[0]))
+        try:
+            resp = InnerTube().player_reload(video_id, client_key, query.get('token', [None])[0])
+        except (InnerTubeError, http.HTTPError) as exc:
+            kodi.log('SABR reload for %s failed: %s' % (video_id, exc))
+            resp = None
+        reply = sabr.reload_reply(resp) if resp else None
+        if reply is None:
+            self.send_error(502)
+            return
+        self._reply(reply.encode('utf-8'), 'application/x-www-form-urlencoded')
+
+    def _reply_live_manifest(self, video_id):
+        """A live stream's DASH manifest, built from what the play route kept (see livedash)."""
+        manifest = livedash.serve(video_id, _live_formats)
+        if manifest is None:
+            self.send_error(404)
+            return
+        self._reply(manifest.encode('utf-8'), 'application/dash+xml')
+
     def _reply(self, body, content_type):
         self.send_response(200)
         self.send_header('Content-Type', content_type)
@@ -150,6 +188,15 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         kodi.log('httpd: ' + fmt % args)
+
+
+def _live_formats(video_id):
+    """A live stream's player response from the client livedash builds from, for new addresses; None if refused."""
+    try:
+        return InnerTube().player_as(video_id, livedash.CLIENT)[0]
+    except (InnerTubeError, http.HTTPError) as exc:
+        kodi.log('live DASH: no new addresses for %s: %s' % (video_id, exc))
+        return None
 
 
 def _subtitle(video_id, index, fmt='vtt'):
@@ -316,7 +363,7 @@ def run():
     start_at = playback.StartAt()  # noqa: F841 (Kodi calls it while it exists)
     fullscreen = playback.Fullscreen()  # noqa: F841 (Kodi calls it while it exists)
     subtitles_on = playback.SubtitlesOn()  # noqa: F841 (Kodi calls it while it exists)
-    now_playing = overlay.NowPlaying()  # noqa: F841 (Kodi calls it while it exists)
+    now_playing = overlay.NowPlaying(started=rating.publish_current)  # noqa: F841 (Kodi calls it while it exists)
     skipper = sponsorblock.Skipper()  # noqa: F841 (Kodi calls it while it exists)
     _apply_overlay_keymap()
     last_cleanup = time.time()

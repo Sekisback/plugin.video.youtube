@@ -381,11 +381,60 @@ class InnerTube:
         _, name, handle = names[0]
         return '%s (%s)' % (name, handle) if handle and handle != name else name
 
+    def own_channel_handle(self):
+        """The signed-in identity's channel handle ('@name'), from the TV account switcher, or None. With a Brand
+        Account that's the brand's channel, the identity picked at sign-in."""
+        try:
+            resp = self._post('account/accounts_list', {}, TV)
+        except InnerTubeError:
+            return None
+        return selected_channel_handle(resp)
+
+    def resolve_channel(self, handle):
+        """The channel id (UC...) a channel handle names, or None."""
+        try:
+            resp = self._post('navigation/resolve_url', {'url': 'https://www.youtube.com/' + handle}, TV,
+                              use_auth=False)
+        except InnerTubeError:
+            return None
+        browse_id = resp.get('endpoint', {}).get('browseEndpoint', {}).get('browseId') or ''
+        return browse_id if browse_id.startswith('UC') else None
+
     def player_tracking(self, video_id):
         """A TV player response (TV_HISTORY's) for the signed-in account. Its streams need signature
         solving and go unused, but its stats URLs are the ones YouTube counts towards history."""
         timestamp = sts.tv_signature_timestamp(TV_HISTORY['ua'])
         return self._post('player', tracking_body(video_id, timestamp), TV_HISTORY)
+
+    def player_reload(self, video_id, client_key, token=None):
+        """A fresh player response from the player client with this key, or the TV's (see player_tv), for a
+        SABR stream's reload (see sabr.py): with the server's reload token when it sent one. None for a key that
+        is neither."""
+        if client_key == TV['key']:
+            return self.player_tv(video_id, token)[0]
+        client = next((c for c in PLAYER_CLIENTS if c['key'] == client_key), None)
+        if client is None:
+            return None
+        body = _with_reload_token(_player_body(video_id, new_cpn(), client), token)
+        return self._post('player', body, client, use_auth=False)
+
+    def player_as(self, video_id, client_key):
+        """(player response, client) from the one player client with this key, signed out as player() asks;
+        (None, client) when it has no streams Kodi can play, (None, None) for a key that isn't one."""
+        client = next((c for c in PLAYER_CLIENTS if c['key'] == client_key), None)
+        if client is None:
+            return None, None
+        return self._player_on(API, video_id, new_cpn(), client)[0], client
+
+    def player_tv(self, video_id, token=None):
+        """The signed-in TV player's response for playing through inputstream.sabr when the app clients refuse
+        (see router.Plugin._tv_fallback), and its player script's address. It takes the TV sign-in, so it
+        plays what the account may watch, members-only videos included; its streams are SABR only, and their
+        address carries n, which inputstream.sabr solves with that script. With the server's reload token for a
+        reload. The address is None when the TV player can't be read."""
+        player_url, timestamp = sts.tv_player(TV['ua'], priority=http.FOREGROUND)
+        body = _with_reload_token(tv_player_body(video_id, timestamp), token)
+        return self._post('player', body, TV, use_auth=True), player_url
 
     def player(self, video_id):
         """Returns (player_response, client). Raises InnerTubeError when nothing is playable."""
@@ -402,7 +451,8 @@ class InnerTube:
                 # signed-out requests from shared or flagged addresses (VPN exits above all) get it
                 # from every client. A fresh visitor id doesn't clear it (seen in a VPN user's log,
                 # 2026-11-22), and the TV sign-in can't stand in: the other clients reject its token
-                # with HTTP 400, and the TV player only offers SABR streams, which Kodi can't play.
+                # with HTTP 400, and the TV player only offers SABR streams, which only
+                # inputstream.sabr plays (see router.Plugin._tv_fallback).
                 # What's left is youtubei.googleapis.com, the host the mobile apps use, which has
                 # answered bursts www.youtube.com turned away. Whether it also lets a flagged
                 # address through is untested, so it's a second chance rather than a cure: ask it
@@ -462,17 +512,45 @@ def _is_bot_check(status):
 
 def _is_members_only(status):
     """A video for a channel's members ("Join this channel to get access to members-only content..."). Being a
-    member doesn't help: player requests go out signed out, the clients that give playable streams refuse the TV
-    sign-in, and the TV player, which takes it, only offers SABR streams Kodi can't play (probed 2026-12-10, #1668).
-    Nothing but the reason marks it, so it's recognised by its word for members in the languages below; elsewhere
-    the viewer sees YouTube's reason."""
+    member doesn't help here: player requests go out signed out, and the clients that give playable streams refuse
+    the TV sign-in (probed 2026-12-10, #1668). The TV player, which takes it, offers only SABR streams, played
+    through inputstream.sabr when it solves their n (see router.Plugin._tv_fallback). Nothing but the reason
+    marks it, so it's recognised by its word for members in the languages below; elsewhere the viewer sees
+    YouTube's reason."""
     reason = (status.get('reason') or '').lower()
     return status.get('status') == 'UNPLAYABLE' and any(word in reason for word in MEMBER_WORDS)
+
+
+def selected_channel_handle(resp):
+    """The selected identity's channel handle in an account switcher answer (account/accounts_list), or None when
+    it has no channel."""
+    for node in walk_dicts(resp):
+        item = node.get('accountItem') or node.get('accountItemRenderer')
+        if isinstance(item, dict) and item.get('isSelected') and item.get('hasChannel', True):
+            handle = text(item.get('channelHandle'))
+            return handle if handle.startswith('@') else None
+    return None
 
 
 def new_cpn():
     """A client playback nonce: the random id a player request and its stats reports share."""
     return ''.join(random.choice(CPN_CHARS) for _ in range(16))
+
+
+def tv_player_body(video_id, timestamp=None):
+    """The TV player request's body for playing: with the TV player's signatureTimestamp when it's known (see
+    sts), without which YouTube's stream addresses are refused whatever their n becomes."""
+    body = _player_body(video_id, new_cpn(), TV)
+    if timestamp:
+        body['playbackContext']['contentPlaybackContext']['signatureTimestamp'] = timestamp
+    return body
+
+
+def _with_reload_token(body, token):
+    """A player request's body with the SABR server's reload token, when it sent one."""
+    if token:
+        body['playbackContext']['reloadPlaybackContext'] = {'reloadPlaybackParams': {'token': token}}
+    return body
 
 
 def tracking_body(video_id, timestamp=None):

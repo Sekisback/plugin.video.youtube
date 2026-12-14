@@ -1329,6 +1329,34 @@ msgctxt "#30393"
 msgid "Members-only videos can't be played in this add-on yet, even for members"
 msgstr "Videos nur für Kanalmitglieder lassen sich in diesem Add-on noch nicht abspielen, auch nicht für Mitglieder"
 
+msgctxt "#30394"
+msgid "Experimental"
+msgstr "Experimentell"
+
+msgctxt "#30395"
+msgid "Play with InputStream SABR"
+msgstr "Mit InputStream SABR abspielen"
+
+msgctxt "#30396"
+msgid "Play videos through the InputStream SABR add-on, which plays YouTube's own streaming (SABR) and picks the quality as it plays, within the quality, codec and audio settings above. Live streams, Audio only and Choose quality still play with InputStream Adaptive. Needs InputStream SABR installed."
+msgstr "Videos über das Add-on InputStream SABR abspielen. Es nutzt YouTubes eigenes Streaming (SABR) und wählt die Qualität während der Wiedergabe, im Rahmen der Einstellungen oben für Qualität, Codec und Ton. Livestreams, „Nur Ton“ und „Qualität wählen“ laufen weiter über InputStream Adaptive. InputStream SABR muss installiert sein."
+
+msgctxt "#30397"
+msgid "Live streams"
+msgstr "Livestreams"
+
+msgctxt "#30398"
+msgid "YouTube's HLS"
+msgstr "HLS von YouTube"
+
+msgctxt "#30399"
+msgid "DASH, with the last hours to rewind"
+msgstr "DASH, die letzten Stunden zurückspulbar"
+
+msgctxt "#30400"
+msgid "How live streams play. YouTube's HLS keeps only the last half minute, so a live stream can't be rewound and Play from start barely goes back. DASH keeps up to the last four hours: rewind, and Play from start from there. HLS plays if DASH can't be set up (or through a proxy)."
+msgstr "Wie Livestreams abgespielt werden. Das HLS von YouTube behält nur die letzte halbe Minute: Zurückspulen geht nicht, und „Von Anfang an abspielen“ springt kaum zurück. DASH behält bis zu vier Stunden, so weit lässt sich zurückspulen, und „Von Anfang an abspielen“ beginnt dort. HLS läuft, wenn DASH sich nicht einrichten lässt (oder über einen Proxy)."
+
 msgctxt "#30904"
 msgid "Like videos automatically"
 msgstr "Videos automatisch mit „Mag ich“ bewerten"

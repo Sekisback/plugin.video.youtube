@@ -164,6 +164,70 @@ def test_history_player_request_carries_the_tv_players_timestamp(api, monkeypatc
                      'tv_history')]
 
 
+def test_tv_player_request_is_signed_in_with_the_tv_players_timestamp(api, monkeypatch):
+    sent = []
+    player = 'https://www.youtube.com/s/player/b6fad11a/tv-player-ias-tcl.vflset/tv-player-ias-tcl.js'
+    monkeypatch.setattr(innertube.sts, 'tv_player', lambda ua, priority=None: (player, 20795001))
+    monkeypatch.setattr(innertube.InnerTube, '_post', lambda self, endpoint, body, client, **kw: sent.append(
+        (endpoint, body, client['key'], kw.get('use_auth'))) or {'ok': 1})
+    assert api.player_tv('abcdefghijk') == ({'ok': 1}, player)
+    [(endpoint, body, key, use_auth)] = sent
+    assert (endpoint, key, use_auth) == ('player', 'tv', True)
+    assert body['videoId'] == 'abcdefghijk'
+    assert body['playbackContext']['contentPlaybackContext']['signatureTimestamp'] == 20795001
+    assert 'reloadPlaybackContext' not in body['playbackContext']
+
+
+def test_a_tv_reload_asks_the_tv_player_with_the_servers_token(api, monkeypatch):
+    sent = []
+    monkeypatch.setattr(innertube.sts, 'tv_player', lambda ua, priority=None: ('https://x/player.js', 20795001))
+    monkeypatch.setattr(innertube.InnerTube, '_post', lambda self, endpoint, body, client, **kw: sent.append(
+        (body, client['key'])) or {'fresh': 1})
+    assert api.player_reload('abcdefghijk', 'tv', 'TOKEN') == {'fresh': 1}
+    [(body, key)] = sent
+    assert key == 'tv'
+    assert body['playbackContext']['reloadPlaybackContext'] == {'reloadPlaybackParams': {'token': 'TOKEN'}}
+
+
+def test_tv_player_request_goes_without_a_timestamp_it_couldnt_read():
+    body = innertube.tv_player_body('abcdefghijk', None)
+    assert 'signatureTimestamp' not in body['playbackContext']['contentPlaybackContext']
+
+
 def test_history_player_request_goes_without_a_timestamp_it_couldnt_read():
     assert innertube.tracking_body('abcdefghijk', None) == {'videoId': 'abcdefghijk', 'contentCheckOk': True,
                                                             'racyCheckOk': True}
+
+
+def test_the_selected_identitys_handle_is_read_from_the_account_switcher():
+    def account(name, handle, selected, has_channel=True):
+        return {'accountItem': {'accountName': {'simpleText': name}, 'channelHandle': {'simpleText': handle},
+                                'isSelected': selected, 'hasChannel': has_channel}}
+    resp = {'contents': [account('Person', '@person', False), account('Brand', '@brand', True)]}
+    assert innertube.selected_channel_handle(resp) == '@brand'
+    assert innertube.selected_channel_handle({'contents': [account('Brand', '@brand', True, False)]}) is None
+    assert innertube.selected_channel_handle({'contents': [account('Person', '@person', False)]}) is None
+
+
+def test_a_handle_resolves_to_its_channel(api, monkeypatch):
+    sent = []
+
+    def request_json(url, data=None, headers=None, **kwargs):
+        sent.append((url, data, headers))
+        return {'endpoint': {'browseEndpoint': {'browseId': 'UCbrandxxxxxxxxxxxxxxxxx'}}}
+    monkeypatch.setattr(http, 'request_json', request_json)
+    assert api.resolve_channel('@brand') == 'UCbrandxxxxxxxxxxxxxxxxx'
+    url, data, headers = sent[0]
+    assert url.endswith('navigation/resolve_url?prettyPrint=false') and b'https://www.youtube.com/@brand' in data
+    assert 'Authorization' not in headers
+    monkeypatch.setattr(http, 'request_json', lambda url, **kwargs: {'endpoint': {'urlEndpoint': {}}})
+    assert api.resolve_channel('@nobody') is None
+
+
+def test_player_as_asks_only_that_client(api, monkeypatch):
+    hosts = player_hosts(monkeypatch, PLAYABLE)
+    resp, client = api.player_as('abcdefghijk', 'android')
+    assert resp is PLAYABLE and client['key'] == 'android' and len(hosts) == 1
+    player_hosts(monkeypatch, BOT_CHECK)
+    assert api.player_as('abcdefghijk', 'android')[0] is None
+    assert api.player_as('abcdefghijk', 'nothing') == (None, None)
