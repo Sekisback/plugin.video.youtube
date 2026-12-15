@@ -34,6 +34,7 @@ from . import (
     related,
     relay,
     sabr,
+    shortsqueue,
     sponsorblock,
     watchlater,
     widescreen,
@@ -365,6 +366,7 @@ def run():
     subtitles_on = playback.SubtitlesOn()  # noqa: F841 (Kodi calls it while it exists)
     now_playing = overlay.NowPlaying(started=rating.publish_current)  # noqa: F841 (Kodi calls it while it exists)
     skipper = sponsorblock.Skipper()  # noqa: F841 (Kodi calls it while it exists)
+    shorts_refill = shortsqueue.Refill()  # noqa: F841 (Kodi calls it while it exists)
     _apply_overlay_keymap()
     last_cleanup = time.time()
     while not monitor.waitForAbort(5):

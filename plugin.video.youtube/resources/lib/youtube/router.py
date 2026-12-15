@@ -41,6 +41,7 @@ from . import (
     relay,
     sabr,
     seekpreview,
+    shortsqueue,
     sponsorblock,
     v7bookmarks,
     watchlater,
@@ -2227,12 +2228,14 @@ class Plugin(pages.Pages):
         return [i for s in page['shelves'] for i in s['items'] if i['kind'] == 'video']
 
     def shorts(self):
-        """Like the TV app's Shorts button: start playing the Shorts feed as a playlist."""
+        """Like the TV app's Shorts button: start playing the Shorts feed as a playlist that never runs out."""
         self._end(False)
-        videos = self.api.shorts(self.params.get('params'))
+        videos, token = self.api.shorts(self.params.get('params'))
         if not videos:
             self._notify(kodi.string(30124))
             return
+        # The service adds the next batch when the playlist nears its end (shortsqueue.Refill).
+        shortsqueue.remember(token, videos[-1][0])
         self._play_videos((video_id, video_id, thumb) for video_id, thumb in videos)
 
     @staticmethod

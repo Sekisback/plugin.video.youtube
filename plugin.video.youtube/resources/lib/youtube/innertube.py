@@ -344,8 +344,8 @@ class InnerTube:
         return self._post('browse/edit_playlist', {'playlistId': playlist_id, 'actions': [action]}, TV)
 
     def shorts(self, params=None):
-        """The Shorts feed as the TV app's Shorts button opens it: [(video_id, thumb), ...]. `params`
-        is the guide entry's own, when it has one."""
+        """The Shorts feed as the TV app's Shorts button opens it: ([(video_id, thumb), ...], continuation token
+        for the next batch or None). `params` is the guide entry's own, when it has one."""
         first = self._post('reel/reel_item_watch', {'params': params or SHORTS_PARAMS,
                                                     'inputType': 'REEL_WATCH_INPUT_TYPE_SEEDLESS'}, TV)
         videos = []
@@ -353,13 +353,22 @@ class InnerTube:
         if replacement.get('videoId'):
             videos.append((replacement['videoId'], _thumb(replacement)))
         token = first.get('sequenceContinuation')
-        if token:
-            seq = self._post('reel/reel_watch_sequence', {'sequenceParams': token}, TV)
-            for entry in seq.get('entries', []):
-                endpoint = entry.get('command', {}).get('reelWatchEndpoint', {})
-                if endpoint.get('videoId') and all(v[0] != endpoint['videoId'] for v in videos):
-                    videos.append((endpoint['videoId'], _thumb(endpoint)))
-        return videos
+        if not token:
+            return videos, None
+        more, token = self.shorts_more(token)
+        videos.extend(v for v in more if all(v[0] != known[0] for known in videos))
+        return videos, token
+
+    def shorts_more(self, token):
+        """The Shorts feed's next batch: ([(video_id, thumb), ...], token for the batch after or None)."""
+        seq = self._post('reel/reel_watch_sequence', {'sequenceParams': token}, TV)
+        videos = []
+        for entry in seq.get('entries', []):
+            endpoint = entry.get('command', {}).get('reelWatchEndpoint', {})
+            if endpoint.get('videoId') and all(v[0] != endpoint['videoId'] for v in videos):
+                videos.append((endpoint['videoId'], _thumb(endpoint)))
+        following = seq.get('continuation')
+        return videos, following if isinstance(following, str) and following != token else None
 
     def account_name(self):
         """Display name of the signed-in account (from the TV account switcher)."""
