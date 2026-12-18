@@ -1357,6 +1357,154 @@ msgctxt "#30400"
 msgid "How live streams play. YouTube's HLS keeps only the last half minute, so a live stream can't be rewound and Play from start barely goes back. DASH keeps up to the last four hours: rewind, and Play from start from there. HLS plays if DASH can't be set up (or through a proxy)."
 msgstr "Wie Livestreams abgespielt werden. Das HLS von YouTube behält nur die letzte halbe Minute: Zurückspulen geht nicht, und „Von Anfang an abspielen“ springt kaum zurück. DASH behält bis zu vier Stunden, so weit lässt sich zurückspulen, und „Von Anfang an abspielen“ beginnt dort. HLS läuft, wenn DASH sich nicht einrichten lässt (oder über einen Proxy)."
 
+msgctxt "#30401"
+msgid "Debugging"
+msgstr "Fehlersuche"
+
+msgctxt "#30402"
+msgid "Debug logging"
+msgstr "Debug-Protokoll"
+
+msgctxt "#30403"
+msgid "With Kodi's debug logging"
+msgstr "Mit Kodis Debug-Protokoll"
+
+msgctxt "#30404"
+msgid "Always"
+msgstr "Immer"
+
+msgctxt "#30405"
+msgid "Off"
+msgstr "Aus"
+
+msgctxt "#30406"
+msgid "Which of the add-on's own lines go into Kodi's log. With Kodi's debug logging: only while that's on (Settings > System > Logging). Always: also without it, for a log to report a problem with. Off: none, even with Kodi's debug logging on. Errors are always logged."
+msgstr "Welche eigenen Zeilen des Addons in Kodis Log landen. Mit Kodis Debug-Protokoll: nur solange es an ist (Einstellungen > System > Protokollierung). Immer: auch ohne, etwa für ein Log, mit dem man einen Fehler meldet. Aus: keine, auch nicht bei eingeschaltetem Debug-Protokoll. Fehler werden immer protokolliert."
+
+msgctxt "#30407"
+msgid "Auto-play suggested videos"
+msgstr "Vorgeschlagene Videos automatisch abspielen"
+
+msgctxt "#30408"
+msgid "When a video ends, play the one YouTube suggests next (when signed in, the account's own pick), and so on. While a video plays from Kodi's playlist, the next one is queued there. Show related videos after playback applies when this is off."
+msgstr "Wenn ein Video endet, das Video abspielen, das YouTube als nächstes vorschlägt (angemeldet die Auswahl des Kontos), und so weiter. Läuft ein Video aus Kodis Wiedergabeliste, wird das nächste dort eingereiht. Ist das aus, gilt „Ähnliche Videos zeigen, wenn ein Video endet“."
+
+msgctxt "#30409"
+msgid "Resume videos sent from remote apps"
+msgstr "Videos aus Fernbedienungs-Apps fortsetzen"
+
+msgctxt "#30410"
+msgid "Start a video sent from a remote app such as Kore or Yatse where it was stopped the last time it was sent. Kodi keeps that resume point, but only offers it for videos picked in its lists. A video watched from the add-on's lists keeps a resume point of its own."
+msgstr "Ein Video, das eine Fernbedienungs-App wie Kore oder Yatse schickt, dort starten, wo es beim letzten Mal gestoppt wurde. Kodi merkt sich diese Stelle, bietet sie aber nur bei Videos an, die in seinen Listen gewählt werden. Videos aus den Listen des Addons haben ihre eigene Fortsetzungsstelle."
+
+msgctxt "#30411"
+msgid "Show All subscriptions"
+msgstr "„Alle Abos“ anzeigen"
+
+msgctxt "#30412"
+msgid "Add All subscriptions to the main menu: the newest uploads of the account's subscriptions and the local subscriptions together, newest first. Each channel's uploads are read in the background, so a long list of channels takes a while to fill in."
+msgstr "„Alle Abos“ ins Hauptmenü aufnehmen: die neuesten Uploads der Abos des Kontos und der lokalen Abos zusammen, neueste zuerst. Die Uploads jedes Kanals werden im Hintergrund gelesen, bei vielen Kanälen füllt sich die Liste deshalb erst nach und nach."
+
+msgctxt "#30413"
+msgid "All subscriptions"
+msgstr "Alle Abos"
+
+msgctxt "#30414"
+msgid "Shuffle"
+msgstr "Zufällige Reihenfolge"
+
+msgctxt "#30415"
+msgid "Play random"
+msgstr "Zufälliges Video"
+
+msgctxt "#30416"
+msgid "Show Shuffle in playlists' menus"
+msgstr "„Zufällige Reihenfolge“ im Playlist-Menü zeigen"
+
+msgctxt "#30417"
+msgid "Add Shuffle beside Play all in a playlist's context menu: it plays all of the playlist's videos in random order."
+msgstr "„Zufällige Reihenfolge“ neben „Alle abspielen“ ins Kontextmenü einer Playlist aufnehmen: spielt alle Videos der Playlist in zufälliger Reihenfolge."
+
+msgctxt "#30418"
+msgid "Show Play random in playlists' menus"
+msgstr "„Zufälliges Video“ im Playlist-Menü zeigen"
+
+msgctxt "#30419"
+msgid "Add Play random beside Play all in a playlist's context menu: it plays one of the playlist's videos, picked at random."
+msgstr "„Zufälliges Video“ neben „Alle abspielen“ ins Kontextmenü einer Playlist aufnehmen: spielt ein zufällig gewähltes Video der Playlist."
+
+msgctxt "#30420"
+msgid "Local feeds…"
+msgstr "Lokale Feeds…"
+
+msgctxt "#30421"
+msgid "New feed…"
+msgstr "Neuer Feed…"
+
+msgctxt "#30422"
+msgid "Local feeds for %s"
+msgstr "Lokale Feeds für %s"
+
+msgctxt "#30423"
+msgid "Feed name"
+msgstr "Name des Feeds"
+
+msgctxt "#30424"
+msgid "Make a feed of your own, such as Music: name it, then add channels to it with Local feeds… in their menus. It lists their newest uploads together."
+msgstr "Einen eigenen Feed anlegen, etwa „Musik“: Namen vergeben, dann Kanäle über „Lokale Feeds…“ in ihrem Kontextmenü hinzufügen. Der Feed zeigt ihre neuesten Uploads zusammen."
+
+msgctxt "#30425"
+msgid "Delete the feed %s? Its channels stay subscribed wherever they are."
+msgstr "Feed %s löschen? Seine Kanäle bleiben überall abonniert, wo sie es sind."
+
+msgctxt "#30426"
+msgid "Local feeds updated"
+msgstr "Lokale Feeds aktualisiert"
+
+msgctxt "#30427"
+msgid "No channels in this feed yet. Add some with Local feeds… in their menus."
+msgstr "Noch keine Kanäle in diesem Feed. Kanäle über „Lokale Feeds…“ in ihrem Kontextmenü hinzufügen."
+
+msgctxt "#30428"
+msgid "Rename feed"
+msgstr "Feed umbenennen"
+
+msgctxt "#30429"
+msgid "Delete feed"
+msgstr "Feed löschen"
+
+msgctxt "#30430"
+msgid "Local feeds"
+msgstr "Lokale Feeds"
+
+msgctxt "#30431"
+msgid "Stream selection"
+msgstr "Stream-Auswahl"
+
+msgctxt "#30432"
+msgid "How Inputstream Adaptive picks a video's quality. Choose in the player lists every resolution of each codec in the player's video settings, where Adaptive lists only each codec's best. Inputstream Adaptive's own uses its Stream selection setting. Live streams always play at a fixed resolution."
+msgstr "Wie Inputstream Adaptive die Qualität eines Videos wählt. „Im Player wählen“ zeigt in den Videoeinstellungen des Players jede Auflösung jedes Codecs, „Adaptiv“ nur die beste je Codec. „Einstellung von Inputstream Adaptive“ nimmt dessen eigene Einstellung „Stream-Auswahl“. Livestreams laufen immer mit fester Auflösung."
+
+msgctxt "#30433"
+msgid "Inputstream Adaptive's own"
+msgstr "Einstellung von Inputstream Adaptive"
+
+msgctxt "#30434"
+msgid "Adaptive"
+msgstr "Adaptiv"
+
+msgctxt "#30435"
+msgid "Choose in the player"
+msgstr "Im Player wählen"
+
+msgctxt "#30436"
+msgid "Fixed resolution"
+msgstr "Feste Auflösung"
+
+msgctxt "#30437"
+msgid "Ask each time"
+msgstr "Jedes Mal fragen"
+
 msgctxt "#30904"
 msgid "Like videos automatically"
 msgstr "Videos automatisch mit „Mag ich“ bewerten"

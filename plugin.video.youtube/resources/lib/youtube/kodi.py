@@ -18,6 +18,10 @@ CACHE_DIR = os.path.join(PROFILE, 'cache')
 # Files the local HTTP service serves (manifests, subtitle lists) live in Kodi's temp folder.
 TEMP_DIR = os.path.join(xbmcvfs.translatePath('special://temp/'), ADDON_ID)
 LEGACY_TEMP_DIR = os.path.join(PROFILE, 'temp')
+# The Debug logging setting: the add-on's own lines with Kodi's debug logging (as Kodi logs any add-on), always
+# (at info level, so they're in the log without Kodi's debug logging), or never. Errors are always logged.
+LOG_SETTING = 'debug_logging'
+LOG_WITH_KODI, LOG_ALWAYS, LOG_OFF = 0, 1, 2
 
 
 def refresh():
@@ -29,12 +33,23 @@ def refresh():
 
 
 def log(msg):
-    """Log at debug level, so nothing appears unless Kodi debug logging is on."""
-    xbmc.log('[%s] %s' % (ADDON_ID, msg), xbmc.LOGDEBUG)
+    """Log one of the add-on's own lines, as the Debug logging setting says (see log_level)."""
+    level = log_level()
+    if level is not None:
+        xbmc.log('[%s] %s' % (ADDON_ID, msg), level)
+
+
+def log_level():
+    """Kodi's log level for the add-on's own lines: debug, which Kodi only writes with its debug logging on (the
+    default); info, which it always writes; or None, for none at all."""
+    choice = setting_int(LOG_SETTING)
+    if choice == LOG_ALWAYS:
+        return xbmc.LOGINFO
+    return None if choice == LOG_OFF else xbmc.LOGDEBUG
 
 
 def log_error(msg):
-    """Log a real failure; the only messages written outside debug logging."""
+    """Log a real failure, whatever the Debug logging setting."""
     xbmc.log('[%s] %s' % (ADDON_ID, msg), xbmc.LOGERROR)
 
 
@@ -139,9 +154,11 @@ def save_json(name, data):
 class Cache:
     """Small file cache so a page fetched for a shelf list can be reused when a shelf is opened."""
 
-    @staticmethod
-    def _path(key):
-        return os.path.join(CACHE_DIR, hashlib.sha1(key.encode('utf-8')).hexdigest() + '.json')
+    folder = CACHE_DIR
+
+    @classmethod
+    def _path(cls, key):
+        return os.path.join(cls.folder, hashlib.sha1(key.encode('utf-8')).hexdigest() + '.json')
 
     @classmethod
     def get(cls, key, ttl):
@@ -156,23 +173,36 @@ class Cache:
 
     @classmethod
     def set(cls, key, value):
-        _ensure_dir(CACHE_DIR)
+        _ensure_dir(cls.folder)
         with open(cls._path(key), 'w', encoding='utf-8') as handle:
             json.dump(value, handle)
 
     @staticmethod
     def prune(max_age=86400):
+        """Drop the pages older than max_age; LastingCache's entries stay (prune_dir leaves folders)."""
         prune_dir(CACHE_DIR, max_age)
 
 
+class LastingCache(Cache):
+    """Entries that don't change with the account's lists, kept where Cache.prune(0) (run when a list changes,
+    and after every video for History) leaves them: the TV player's address (sts.py), read at most once a day.
+    Pruned with the pages, it was read again after every video, and YouTube, which hands out more than one
+    player version at a time, could answer with another one, which inputstream.sabr then prepared again
+    before playing (24 s on a 32-bit ARM box, against 1 s with the one it had). Clear cache removes it too."""
+
+    folder = os.path.join(CACHE_DIR, 'lasting')
+
+
 def prune_dir(path, max_age):
+    """Remove the files in path older than max_age seconds; folders in it are left as they are."""
     if not os.path.isdir(path):
         return
     now = time.time()
     for name in os.listdir(path):
+        full = os.path.join(path, name)
         try:
-            if now - os.path.getmtime(os.path.join(path, name)) > max_age:
-                os.remove(os.path.join(path, name))
+            if not os.path.isdir(full) and now - os.path.getmtime(full) > max_age:
+                os.remove(full)
         except OSError:
             pass
 

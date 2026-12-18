@@ -152,6 +152,14 @@ def test_auto_like_leaves_nothing_to_ask_after_playback(monkeypatch):
     assert liked == ['abcdefghijk'] and asked == []
 
 
+def test_no_auto_like_for_a_video_played_incognito(monkeypatch):
+    tracker, liked = watching(monkeypatch)
+    history.publish('abcdefghijk', xbmc.Player.PLAYING, like=False)
+    tracker.onAVStarted()
+    tracker.onPlayBackEnded()
+    assert liked == []
+
+
 def test_without_auto_like_the_rating_question_still_comes(monkeypatch):
     asked = []
     tracker, liked = watching(monkeypatch)
@@ -167,6 +175,31 @@ def test_auto_like_only_rates_unrated_videos(monkeypatch, status, saved):
     monkeypatch.setattr(history.rating, 'save', lambda api, video_id, s, params: sent.append(s) or True)
     history._like('abcdefghijk')
     assert sent == saved
+
+
+def test_a_seek_before_the_report_begins_is_where_it_starts(monkeypatch):
+    """The service seeks a video to its start time or resume point while the stats addresses are asked for: the
+    part skipped went to the account's history as watched."""
+    started, begun = [], []
+    monkeypatch.setattr(history.Session, 'start', lambda self, position: started.append(position))
+    monkeypatch.setattr(history, '_send', lambda url, ua: None)
+    monkeypatch.setattr(history.threading, 'Thread', lambda target, args, name: type(
+        'T', (), {'daemon': False, 'start': lambda self: begun.append(lambda: target(*args))})())
+    path = 'http://127.0.0.1:1/mpd/abcdefghijk.mpd'
+    tracker = history.Tracker(stats=lambda video_id: history.tracking_info(resp(), 'UA'))
+    monkeypatch.setattr(xbmc.Player, 'PLAYING', path)
+    monkeypatch.setattr(xbmc.Player, 'TIME', 0.0)
+
+    history.publish('abcdefghijk', path)
+    tracker.onAVStarted()
+    tracker.onPlayBackSeek(4154200, 4154200)
+    begun.pop()()  # the stats addresses arrive
+    assert started == [4154.2]
+
+    history.publish('abcdefghijk', path)  # played again, without a seek this time
+    tracker.onAVStarted()
+    begun.pop()()
+    assert started == [4154.2, 0.0]
 
 
 def _follow(monkeypatch, path):
