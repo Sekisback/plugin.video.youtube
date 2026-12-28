@@ -10,7 +10,7 @@ from test_mpd import fmt
 
 from resources.lib.youtube import innertube, livedash, mpd, router, sabr, service
 
-ANDROID = innertube.PLAYER_CLIENTS[2]
+ANDROID = innertube.ANDROID
 FORMATS = [
     fmt(160, 'video/mp4; codecs="avc1.4d400c"', 144, bitrate=100000, lastModified='11'),
     fmt(136, 'video/mp4; codecs="avc1.4d401f"', 720, bitrate=1000000, lastModified='12'),
@@ -23,9 +23,10 @@ FORMATS = [
     fmt(251, 'audio/webm; codecs="opus"', audioChannels=2, bitrate=140000, lastModified='22'),
     fmt(599, 'audio/mp4; codecs="mp4a.40.5"', audioChannels=2, bitrate=30000, lastModified='23'),
 ]
+SDR_FORMATS = [f for f in FORMATS if not mpd.is_hdr(f)]
 SABR_URL = 'https://rr1.googlevideo.com/videoplayback?sabr=1'
 RESP = {
-    'streamingData': {'adaptiveFormats': FORMATS, 'serverAbrStreamingUrl': SABR_URL},
+    'streamingData': {'adaptiveFormats': SDR_FORMATS, 'serverAbrStreamingUrl': SABR_URL},
     'playerConfig': {'mediaCommonConfig': {'mediaUstreamerRequestConfig': {
         'videoPlaybackUstreamerConfig': 'Q09ORklH'}}},
     'videoDetails': {'videoId': 'abcdefghijk', 'title': 'T', 'lengthSeconds': '60'},
@@ -53,6 +54,15 @@ def test_videos_follow_the_quality_codec_and_hdr_settings():
     assert itags(sabr.videos(FORMATS, max_height=1080, allow_hdr=False)) == [160, 247, 136, 137]
     assert itags(sabr.videos(FORMATS, codec='vp9')) == [247, 337]
     assert itags(sabr.videos(FORMATS, codec='av01')) == itags(sabr.videos(FORMATS))  # none offered: every codec
+
+
+def test_the_app_clients_get_a_video_in_hdr_only_in_hdr():
+    """YouTube refuses them its other formats over SABR (sabr.no_video_selected)."""
+    assert sabr.has_hdr(FORMATS) and not sabr.has_hdr(SDR_FORMATS)
+    assert itags(sabr.hdr_videos(FORMATS)) == [337]
+    assert itags(sabr.hdr_videos(FORMATS, codec='vp9')) == [337]
+    assert sabr.hdr_videos(FORMATS, allow_hdr=False) == []
+    assert sabr.hdr_videos(FORMATS, codec='avc1') == []  # H.264 has no HDR
 
 
 def test_playback_starts_at_720p_at_most():
@@ -163,6 +173,28 @@ def test_with_the_setting_a_video_plays_through_inputstream_sabr(monkeypatch, sa
     assert li.label == 'T'
 
 
+def play_hdr(monkeypatch, **settings):
+    resp = dict(RESP, streamingData=dict(RESP['streamingData'], adaptiveFormats=FORMATS))
+    monkeypatch.setattr(Api, 'player', lambda self, video_id: (resp, ANDROID))
+    xbmcaddon.SETTINGS.update(settings)
+    return play(monkeypatch)
+
+
+def test_a_video_in_hdr_plays_over_sabr_in_its_hdr_formats(monkeypatch, sabr_on):
+    """Offered the others too, inputstream.sabr started on one YouTube refuses, and dropped them one by one."""
+    ok, li = play_hdr(monkeypatch, allow_hdr=True)
+    assert ok and li.path == SABR_URL
+    assert li.properties['inputstream.sabr.video_format'].startswith('337:')
+    assert li.properties['inputstream.sabr.video_formats'] == sabr.video_entry(FORMATS[4])
+
+
+@pytest.mark.parametrize('settings', [{'allow_hdr': False}, {'allow_hdr': True, 'codec': 'avc1'}])
+def test_a_video_in_hdr_the_settings_dont_take_plays_with_inputstream_adaptive(monkeypatch, sabr_on, settings):
+    """Over SABR it never started: every format offered was one YouTube refuses."""
+    ok, li = play_hdr(monkeypatch, **settings)
+    assert ok and li.properties['inputstream'] == 'inputstream.adaptive' and li.path.endswith('.mpd')
+
+
 def test_its_captions_are_files_named_with_their_language(monkeypatch, sabr_on):
     resp = dict(RESP, captions={'playerCaptionsTracklistRenderer': {'captionTracks': [
         {'languageCode': 'de', 'name': {'simpleText': 'German'}, 'baseUrl': 'https://www.youtube.com/api/timedtext?v=x'}]}})
@@ -178,7 +210,7 @@ VISIONOS_SABR_URL = 'https://rr1.googlevideo.com/videoplayback?sabr=1&c=visionos
 
 
 class VisionApi(Api):
-    """The video from the first player client (visionOS), and what the Android client answers."""
+    """The video from the visionOS client, and what the Android client answers."""
     android = RESP
 
     def __init__(self):
@@ -186,7 +218,7 @@ class VisionApi(Api):
 
     def player(self, video_id):
         return dict(RESP, streamingData=dict(RESP['streamingData'], serverAbrStreamingUrl=VISIONOS_SABR_URL)), \
-            innertube.PLAYER_CLIENTS[0]
+            innertube.VISIONOS
 
     def player_as(self, video_id, client_key):
         self.asked.append(client_key)
@@ -282,6 +314,14 @@ def test_what_the_app_clients_refuse_plays_from_the_signed_in_tv_player(monkeypa
     assert li.properties['inputstream.sabr.reload_url'] == 'http://127.0.0.1:61152/sabr/abcdefghijk/tv'
 
 
+def test_the_tv_player_plays_a_video_in_hdr_with_hdr_off(monkeypatch, sabr_on, solves_n):
+    """YouTube sends the TV player its other formats, and nothing else can play what the app clients refuse."""
+    assert sabr.has_hdr(TV_RESP['streamingData']['adaptiveFormats'])
+    ok, li = play_refused(monkeypatch)
+    assert ok and li.properties['inputstream.sabr.video_formats'] == ','.join(
+        sabr.video_entry(f) for f in sabr.videos(SDR_FORMATS))
+
+
 def test_the_tv_fallback_needs_no_sabr_playback_setting(monkeypatch, sabr_on, solves_n):
     """It plays only what wouldn't play at all, so the experimental setting doesn't hold it back."""
     xbmcaddon.SETTINGS[sabr.SETTING] = False
@@ -371,7 +411,7 @@ def live_fmt(itag, mime, height=None, **extra):
     return data
 
 
-VISIONOS = innertube.PLAYER_CLIENTS[0]
+VISIONOS = innertube.VISIONOS
 LIVE_HLS = 'https://manifest.googlevideo.com/api/manifest/hls_variant/id/x.1/file/index.m3u8'
 APPLE_LIVE_SABR = 'https://rr1.googlevideo.com/videoplayback?source=yt_live_broadcast&sabr=1&c=apple'
 ANDROID_LIVE_SABR = 'https://rr2.googlevideo.com/videoplayback?source=yt_live_broadcast&sabr=1&c=android'
@@ -397,7 +437,7 @@ def live(formats, sabr_url):
 
 
 class LiveApi(Api):
-    """A live stream from the first player client (visionOS), and what the Android client answers."""
+    """A live stream from the visionOS client, and what the Android client answers."""
     first = live(APPLE_LIVE, APPLE_LIVE_SABR)
     android = live(ANDROID_LIVE, ANDROID_LIVE_SABR)
 
@@ -464,6 +504,21 @@ def test_a_live_stream_plays_at_one_quality_the_best_the_settings_allow(monkeypa
     xbmcaddon.SETTINGS['codec'] = 'avc1'
     _, li = play_live(monkeypatch, LiveApi())
     assert sabr_properties(li)['video_format'] == '299:32'
+
+
+def test_a_live_stream_in_hdr_plays_its_hls_with_hdr_off(monkeypatch, live_sabr):
+    hdr = fmt(335, 'video/webm; codecs="vp09.02.41.10.01.09.18.09.00"', 1080, hdr=True, bitrate=4000000,
+              lastModified='37')
+
+    class Api(LiveApi):
+        android = live(ANDROID_LIVE + [hdr], ANDROID_LIVE_SABR)
+    xbmcaddon.SETTINGS['allow_hdr'] = True
+    _, li = play_live(monkeypatch, Api())
+    assert sabr_properties(li)['video_formats'] == sabr.video_entry(hdr)
+    xbmcplugin.RESOLVED.clear()
+    xbmcaddon.SETTINGS['allow_hdr'] = False
+    ok, li = play_live(monkeypatch, Api())
+    assert ok and li.path == LIVE_HLS and li.properties['inputstream'] == 'inputstream.adaptive'
 
 
 def test_a_live_stream_plays_from_android_even_when_it_goes_no_higher(monkeypatch, live_sabr):

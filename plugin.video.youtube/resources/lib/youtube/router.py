@@ -62,6 +62,7 @@ CHANNEL_ROWS_SHOW, CHANNEL_ROWS_GROUP, CHANNEL_ROWS_HIDE = 0, 1, 2
 PLAYLISTS_ALL, PLAYLISTS_FOLDERS_ABOVE, PLAYLISTS_FOLDERS_ONLY = 0, 1, 2
 PLAYLISTS_PAGE = 'FEplaylist_aggregation'
 LOCAL_FEED_PAGE = 50  # videos on a page of the local subscriptions' feed
+NO_WATCHED_STATE = -2  # a play count neither watched nor unwatched (see _give_overlay): Kodi reads -1, not set, as 0
 # Search this channel leaves a channel's page for its videos' menus.
 HIDE_CHANNEL_SEARCH = 'hide_channel_search'
 # The menu_hidden setting: the add-on's video menu entries a viewer can leave out, in settings order. Kodi's own
@@ -504,6 +505,9 @@ MUXED_LIVE_CLIENT = 'android'
 # 2026-12-20). Its live formats also include VP9 (1440p and up where the stream has them), where the Apple
 # clients' live formats are H.264 only, up to 1080p.
 SABR_CLIENT = 'android'
+# The player client asked for a video's HLS, when no DASH manifest can be served for it (see _hls_item): the Android
+# client gives HLS for live streams only, and the visionOS client has no videos made for kids.
+HLS_CLIENT = 'ios'
 
 
 def _demuxed_hls(resp):
@@ -1123,6 +1127,21 @@ def _notify(message, error=False):
                                   xbmcgui.NOTIFICATION_ERROR if error else xbmcgui.NOTIFICATION_INFO, 4000)
 
 
+def _own_folder_item(title):
+    """A list item for a folder of the add-on's own among YouTube's rows. Kodi gives an overlay only to an item with
+    video info, and some skins show a row's folder symbol by it (#1767)."""
+    li = xbmcgui.ListItem(title, offscreen=True)
+    li.getVideoInfoTag().setTitle(title)
+    return li
+
+
+def _give_overlay(li):
+    """Give an entry that isn't a folder an overlay, as the rows around it have (see _own_folder_item), without Kodi
+    taking it for a video (#1554): having no title, it isn't offered Play, Queue or Information, and with this play
+    count Kodi 21 offers neither Mark as watched nor Mark as unwatched."""
+    li.getVideoInfoTag().setPlaycount(NO_WATCHED_STATE)
+
+
 def _refresh_entry():
     """'Refresh', on every listed item: loads the listing again from YouTube."""
     return kodi.string(30272), 'RunPlugin(%s)' % url_for('refresh')
@@ -1654,7 +1673,7 @@ class Plugin(pages.Pages):
         """Your videos, first in Library: the account's own uploads, private and unlisted ones too (YouTube's
         My videos page, FEmy_videos). The TV app's Library has no row for them. It can go in the main menu."""
         label = kodi.string(30331)
-        li = xbmcgui.ListItem(label, offscreen=True)
+        li = _own_folder_item(label)
         relay.set_art(li, {'icon': icons.media('new_uploads.png'), 'thumb': icons.media('new_uploads.png')})
         # Listed first, but not kept at the top: sorting by name sorts it with the others (#1740).
         menu = [(kodi.string(30106), 'RunPlugin(%s)' % url_for('pin', id=icons.YOUR_VIDEOS, title=label, label=30331))]
@@ -1817,7 +1836,7 @@ class Plugin(pages.Pages):
     def _add_next_url(self, url):
         """The Next page item, numbered so it's clear how far in the listing is."""
         number = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get('n', ['2'])[0]
-        li = xbmcgui.ListItem('%s (%s)' % (kodi.string(30102), number), offscreen=True)
+        li = _own_folder_item('%s (%s)' % (kodi.string(30102), number))
         relay.set_art(li, {'icon': 'DefaultFolder.png'})
         li.setProperty('SpecialSort', 'bottom')
         self._add(url, li, True)
@@ -2010,6 +2029,7 @@ class Plugin(pages.Pages):
     def _add_channel_search(self, channel_id):
         """Search this channel, at the top of a channel's page."""
         li = xbmcgui.ListItem('[B]%s[/B]' % kodi.string(30343), offscreen=True)
+        _give_overlay(li)
         relay.set_art(li, {'icon': icons.media('new_search.png'), 'thumb': icons.media('new_search.png')})
         li.setProperty('SpecialSort', 'top')
         # Not a folder, as New search isn't: Kodi runs it as a script, so it can ask for the query.
@@ -2103,6 +2123,8 @@ class Plugin(pages.Pages):
             resp, client = self._muxed_live(video_id, resp, client)
         if li is None and player_url is None:
             li = self._adaptive_item(video_id, resp, client, live)
+        if li is None and player_url is None and not live:
+            li = self._hls_item(video_id, resp)
         if li is False:  # the viewer cancelled the choice of quality
             xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem(offscreen=True))
             return None
@@ -2212,8 +2234,28 @@ class Plugin(pages.Pages):
                 mime, ua = DASH_MIME, live_ua
             else:
                 path, mime = self._stream_source(video_id, resp, ua, live)
-        if not path:
+        return self._isa_item(path, mime, ua, live) if path else None
+
+    def _hls_item(self, video_id, resp):
+        """The ListItem inputstream.adaptive plays for a video with no DASH manifest to play (the service isn't running
+        to serve one, or no format is fit for one) when its response has no HLS either: the HLS of HLS_CLIENT's.
+        None when the response had HLS, which was tried, or that client gives none."""
+        if resp.get('streamingData', {}).get('hlsManifestUrl'):
             return None
+        try:
+            other, client = self.api.player_as(video_id, HLS_CLIENT)
+        except (InnerTubeError, http.HTTPError) as exc:
+            kodi.log('%s: no %s stream (%s)' % (video_id, HLS_CLIENT, exc))
+            return None
+        address = (other or {}).get('streamingData', {}).get('hlsManifestUrl')
+        if not address:
+            return None
+        kodi.log('%s: no DASH manifest, playing the %s HLS' % (video_id, HLS_CLIENT))
+        return self._isa_item(_relayed(address, video_id), HLS_MIME, client['ua'], False)
+
+    def _isa_item(self, path, mime, ua, live):
+        """The ListItem inputstream.adaptive plays `path` with, within the Maximum quality setting and picking its
+        quality as the Stream selection setting says, unless the viewer chose the quality."""
         li = _stream_item(path, mime, ua, from_start=live and bool(self.params.get('from_start')))
         if not self.params.get('choose'):
             _cap_resolution(li)
@@ -2266,10 +2308,12 @@ class Plugin(pages.Pages):
         tracks as subtitle files; None when the response has no SABR address or nothing usable. `player_url`
         names the player script whose n inputstream.sabr solves, for an address that carries n."""
         formats = resp.get('streamingData', {}).get('adaptiveFormats', [])
-        videos = sabr.videos(formats, kodi.setting_int('max_quality'), kodi.setting('codec') or 'any',
-                             kodi.setting_bool('allow_hdr'))
+        offer = sabr.hdr_videos if player_url is None and sabr.has_hdr(formats) else sabr.videos
+        videos = offer(formats, kodi.setting_int('max_quality'), kodi.setting('codec') or 'any',
+                       kodi.setting_bool('allow_hdr'))
         audios = sabr.audios(formats, _audio_codecs(), kodi.setting_bool('audio_surround'))
         if not videos or not audios:
+            kodi.log('no formats for %s over SABR as the settings are, playing it with inputstream.adaptive' % video_id)
             return None
         audio = sabr.start_audio(audios, kodi.setting('audio_track') or 'original', self.api.hl,
                                  kodi.setting('audio_codec') or 'any')
@@ -2928,7 +2972,7 @@ class Plugin(pages.Pages):
     def _add_order_switch(self):
         """The other order, at the top of the first page: Newest first on Top comments, and back."""
         newest = self.params.get('sort') == comments.NEWEST
-        li = xbmcgui.ListItem(kodi.string(30312 if newest else 30313), offscreen=True)
+        li = _own_folder_item(kodi.string(30312 if newest else 30313))
         relay.set_art(li, {'icon': 'DefaultFolder.png'})
         li.setProperty('SpecialSort', 'top')
         self._add(url_for('comments', v=self.params['v'], sort=None if newest else comments.NEWEST), li, True)

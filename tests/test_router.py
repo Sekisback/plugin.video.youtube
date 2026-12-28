@@ -286,6 +286,7 @@ def test_listing_loads_several_pages_and_numbers_next_page(monkeypatch):
     assert urls[:-1] == [router.url_for('play', v=v) for v in 'abcd']  # the overlap ('b') shows once
     assert urls[-1] == router.url_for('page', ep='browse', ctoken='T4', bid='FEsubscriptions', n=2)
     assert xbmcplugin.ITEMS[-1][1].label == 'str30102 (2)'
+    assert all(li.has_video_tag for _, li, _ in xbmcplugin.ITEMS)  # Kodi gives no overlay without one (#1767)
 
     xbmcplugin.reset()
     run('page', '?ep=browse&ctoken=T4&bid=FEsubscriptions&n=2').dispatch()
@@ -637,6 +638,15 @@ def test_a_channel_offers_search_this_channel_on_top(monkeypatch):
     url, li, folder = xbmcplugin.ITEMS[0]
     assert li.label == '[B]str30343[/B]' and li.getProperty('SpecialSort') == 'top' and not folder
     assert url == router.url_for('channel/search/new', id='UCchan', title='Chan')
+
+
+def test_search_this_channel_has_an_overlay_like_its_other_rows_but_is_no_video(monkeypatch):
+    """Kodi gives no overlay without a video info tag (#1766), but takes a non-folder item with one for a video
+    (#1554): Play and Queue need a title, Mark as watched a play count of 0, as -1 (not set) reads too."""
+    _open_channel(monkeypatch)
+    li = xbmcplugin.ITEMS[0][1]
+    assert all(li.has_video_tag for _, li, _ in xbmcplugin.ITEMS)
+    assert li.tag.getTitle() == '' and li.tag.getPlaycount() < -1
 
 
 def test_search_this_channel_can_move_to_the_videos_menus(monkeypatch):
@@ -1373,6 +1383,45 @@ def test_play_live_from_the_start_when_asked(monkeypatch):
     assert ok and li.properties['inputstream.adaptive.play_timeshift_buffer'] == 'true'
 
 
+class NoManifestApi(PlayerApi):
+    """An Android response, which gives a video no HLS, and what the client asked for its HLS answers."""
+
+    def __init__(self, other):
+        from test_mpd import FORMATS
+        super().__init__({'streamingData': {'adaptiveFormats': FORMATS},
+                          'videoDetails': {'videoId': 'abcdefghijk', 'title': 'T'}})
+        self.other = other
+        self.asked = []
+
+    def player_as(self, video_id, client_key):
+        self.asked.append(client_key)
+        return self.other, {'key': client_key, 'ua': 'iOS UA/1.0'}
+
+
+def test_a_video_without_the_service_plays_the_ios_clients_hls(monkeypatch):
+    """The Android client gives HLS for live streams only; without the service there's no DASH manifest to play."""
+    monkeypatch.setitem(xbmcaddon.SETTINGS, 'max_quality', 1080)
+    api = NoManifestApi({'streamingData': {'hlsManifestUrl': 'https://manifest.googlevideo.com/x.m3u8'}})
+    ok, li = play(api, monkeypatch, port='')
+    assert ok and api.asked == ['ios'] and li.path == 'https://manifest.googlevideo.com/x.m3u8'
+    assert li.mime == 'application/vnd.apple.mpegurl'
+    assert li.properties['inputstream.adaptive.stream_headers'] == 'User-Agent=iOS%20UA/1.0'
+    assert li.properties['inputstream.adaptive.chooser_resolution_max'] == '1080p'
+
+
+def test_a_video_without_the_service_or_any_hls_fails(monkeypatch):
+    for other in (None, {'streamingData': {}}):
+        xbmcplugin.RESOLVED.clear()
+        ok, _ = play(NoManifestApi(other), monkeypatch, port='')
+        assert not ok
+
+
+def test_a_video_with_a_manifest_asks_no_other_client(monkeypatch):
+    api = NoManifestApi(None)
+    ok, li = play(api, monkeypatch)
+    assert ok and api.asked == [] and li.path.endswith('/mpd/abcdefghijk.mpd')
+
+
 DEMUXED = 'https://manifest.googlevideo.com/api/manifest/hls_variant/id/x.1/demuxed/1/maudio/1/file/index.m3u8'
 MUXED = 'https://manifest.googlevideo.com/api/manifest/hls_variant/id/x.1/maudio/1/file/index.m3u8'
 
@@ -2031,6 +2080,7 @@ def test_library_starts_with_your_videos_when_signed_in(monkeypatch):
     url, li, folder = xbmcplugin.ITEMS[0]
     assert folder and url == router.url_for('browse', id='FEmy_videos', title='str30331')
     assert li.getProperty('SpecialSort') == ''  # first, but sorted with the others (#1740)
+    assert li.has_video_tag  # Kodi gives no overlay without one (#1767)
     assert ('str30106', 'RunPlugin(%s)' % router.url_for('pin', id='FEmy_videos', title='str30331', label=30331)) \
         in li.context_menu
     xbmcplugin.reset()
