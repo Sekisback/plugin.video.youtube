@@ -526,20 +526,19 @@ class InnerTube:
         return None, status
 
 
-# Where streams_refused reads: refusals came after the first megabyte or at once, so a byte past it catches both.
-TRY_AT = 1 << 20
 TRY_TIMEOUT = 8
 
 
 def streams_refused(resp, client):
-    """Whether YouTube refuses a response's streams: two bytes of its best audio format, TRY_AT in (or its last two),
-    answered with HTTP 403. Anything else (they read, no format to try, as for a live stream, or no answer at all)
-    counts as not refused, so this never holds a play back."""
+    """Whether YouTube refuses a response's streams: the last two bytes of its best audio format answered with
+    HTTP 403. Refusals start at once, after the first megabyte or about a minute in, and all of them reach the end
+    (a read at the first megabyte missed the last kind, #1699). Anything else (they read, no format to try, as for a
+    live stream, or no answer at all) counts as not refused, so this never holds a play back."""
     fmt = _audio_to_try(resp)
     if fmt is None:
         return False
     length = int(fmt['contentLength'])
-    start = min(TRY_AT, max(0, length - 2))
+    start = max(0, length - 2)
     try:
         http.request(fmt['url'], headers={'User-Agent': client['ua'], 'Range': 'bytes=%d-%d' % (start, start + 1)},
                      timeout=TRY_TIMEOUT)

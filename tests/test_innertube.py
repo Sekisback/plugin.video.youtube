@@ -270,12 +270,23 @@ def renewals(api, monkeypatch):
     return renewed
 
 
-def test_a_clients_streams_are_tried_with_two_bytes_of_its_best_audio_a_megabyte_in(api, monkeypatch):
+def test_a_clients_streams_are_tried_with_the_last_two_bytes_of_its_best_audio(api, monkeypatch):
     read = streams(monkeypatch, refused=())
     player_hosts(monkeypatch, with_audio('https://gv/a'))
     resp, client = api.player('abcdefghijk')
     assert client is innertube.PLAYER_CLIENTS[0]
-    assert read == [('https://gv/a', 'bytes=1048576-1048577')]
+    assert read == [('https://gv/a', 'bytes=4999998-4999999')]
+
+
+def test_audio_refused_from_just_past_its_first_megabyte_counts_as_refused(monkeypatch):
+    """YouTube refused visionOS's audio from about a minute in, byte 1,065,000, where the first megabyte still read
+    (#1699): the play froze once the sound in the buffer ran out."""
+    def request(url, headers=None, **kwargs):
+        if int(headers['Range'].split('-')[1]) >= 1065000:
+            raise http.HTTPError(403, b'', url)
+        return 206, b'..'
+    monkeypatch.setattr(http, 'request', request)
+    assert innertube.streams_refused(with_audio('https://gv/a'), innertube.VISIONOS)
 
 
 def test_refused_streams_are_asked_for_again_with_a_new_visitor_id(api, monkeypatch):
