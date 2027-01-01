@@ -85,6 +85,20 @@ def test_audio_starts_on_the_original_or_kodis_language():
     assert sabr.start_audio(TRACKS, audio_pref='kodi', ui_lang='fr')['audioTrack']['id'] == 'en.4'
 
 
+def test_audio_starts_on_the_original_when_a_dub_is_the_default():
+    tracks = [dubbed(140, 'de-DE.10', 'Deutsch (DE)', default=True), dubbed(140, 'en-US.4', 'Englisch (US) (Original)')]
+    assert sabr.start_audio(tracks)['audioTrack']['id'] == 'en-US.4'
+    assert sabr.start_audio(tracks, audio_pref='kodi', ui_lang='de')['audioTrack']['id'] == 'de-DE.10'
+
+
+def test_the_track_playback_starts_on_is_the_default_one():
+    """Kodi plays the track marked as the default, which YouTube's can be a dub (see mpd.original_test)."""
+    dub, original = (dubbed(140, 'de-DE.10', 'Deutsch (DE)', default=True),
+                     dubbed(140, 'en-US.4', 'Englisch (US) (Original)'))
+    flags = [sabr.audio_entry(f, start=original).split('|')[3] for f in (dub, original)]
+    assert flags == ['', 'do']
+
+
 def test_audio_starts_in_the_preferred_codec():
     assert sabr.start_audio(sabr.audios(FORMATS), audio_codec='mp4a')['itag'] == 140
     assert sabr.start_audio(sabr.audios(FORMATS), audio_codec='opus')['itag'] == 251

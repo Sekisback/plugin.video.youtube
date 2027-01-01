@@ -87,12 +87,14 @@ def video_entry(fmt):
     return '%s|%d|%d|%d' % (format_id(fmt), fmt.get('bitrate', 0), fmt.get('width', 0), fmt.get('height', 0))
 
 
-def audio_entry(fmt):
-    """itag:lastModified[:xtags]|trackId|language|flags|name|bitrate, as inputstream.sabr reads an audio format."""
+def audio_entry(fmt, start=None):
+    """itag:lastModified[:xtags]|trackId|language|flags|name|bitrate, as inputstream.sabr reads an audio format. The
+    default track is that of `start`, the format playback starts on, when given, else YouTube's."""
     track = fmt.get('audioTrack') or {}
-    lang, name, _ = mpd._audio_language(fmt)
+    default = track.get('id') == (start.get('audioTrack') or {}).get('id') if start else track.get('audioIsDefault')
+    lang, name = mpd._audio_language(fmt)
     lowered = name.lower()
-    flags = ''.join(flag for flag, on in (('d', track.get('audioIsDefault')), ('o', 'original' in lowered),
+    flags = ''.join(flag for flag, on in (('d', track and default), ('o', 'original' in lowered),
                                            ('u', 'dubbed' in lowered)) if on)
     return '|'.join((format_id(fmt), track.get('id', ''), lang if track else '', flags,
                      urllib.parse.quote(name, safe=''), str(fmt.get('bitrate', 0))))
@@ -141,10 +143,10 @@ def start_audio(offered, audio_pref='original', ui_lang='en', audio_codec='any')
     """The audio format playback starts on: the track mpd would play by default (Kodi's language when asked
     and offered, else the original), in the preferred codec when offered, at its highest bitrate."""
     tracks = {mpd._audio_language(f) for f in offered}
-    if audio_pref == 'kodi' and any(lang.split('-')[0] == ui_lang for lang, _, _ in tracks):
+    if audio_pref == 'kodi' and any(lang.split('-')[0] == ui_lang for lang, _ in tracks):
         track = [f for f in offered if mpd._audio_language(f)[0].split('-')[0] == ui_lang]
     else:
-        track = [f for f in offered if mpd._audio_language(f)[2]] or offered
+        track = [f for f in offered if mpd.original_test(offered)(f)] or offered
     preferred = [f for f in track if mpd._audio_family(f) == audio_codec] or track
     return max(preferred, key=lambda f: f.get('bitrate', 0))
 
@@ -168,7 +170,7 @@ def list_item(resp, client, offered_videos, offered_audios, video, audio, reload
         'video_format': format_id(video),
         'video_formats': ','.join(video_entry(f) for f in offered_videos),
         'audio_format': format_id(audio),
-        'audio_tracks': ','.join(audio_entry(f) for f in offered_audios),
+        'audio_tracks': ','.join(audio_entry(f, start=audio) for f in offered_audios),
         'client_name': str(client['id']),
         'client_version': client['context']['clientVersion'],
         'user_agent': client['ua'],

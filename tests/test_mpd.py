@@ -234,6 +234,30 @@ def test_audio_default_follows_preference():
     assert default_lang(audio_pref='kodi', ui_lang='de') == ['de']
 
 
+def default_audio(formats, **kwargs):
+    """The languages of the audio sets a manifest marks as the default, and of those it marks as the original."""
+    root = ET.fromstring(mpd.build({'streamingData': {'adaptiveFormats': [FORMATS[0]] + formats}}, **kwargs))
+    sets = root.findall('.//d:AdaptationSet[@contentType="audio"]', NS)
+    return [[s.get('lang') for s in sets if s.get(flag) == 'true'] for flag in ('default', 'original')]
+
+
+def track(track_id, name, default):
+    return fmt(251, 'audio/webm; codecs="opus"',
+               audioTrack={'id': track_id, 'displayName': name, 'audioIsDefault': default})
+
+
+def test_a_dub_in_the_viewers_language_isnt_the_original():
+    """Asked in German, the Android and iOS clients make the automatic German dub the default track (2027-01-01)."""
+    formats = [track('de-DE.10', 'Deutsch (DE)', True), track('en-US.4', 'Englisch (US) (Original)', False)]
+    assert default_audio(formats) == [['en-US'], ['en-US']]
+    assert default_audio(formats, audio_pref='kodi', ui_lang='de') == [['de-DE'], ['en-US']]
+
+
+def test_without_a_track_marked_as_the_original_youtubes_default_plays():
+    formats = [track('de-DE.3', 'Deutsch (DE)', False), track('en-US.3', 'Englisch (US)', True)]
+    assert default_audio(formats) == [['en-US'], ['en-US']]
+
+
 def captions(tracks, translations=('de', 'fr')):
     return {'captions': {'playerCaptionsTracklistRenderer': {
         'captionTracks': tracks,

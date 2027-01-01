@@ -13,6 +13,7 @@ SUPPORTED_VIDEO = ('avc1', 'vp9', 'av01')
 SUPPORTED_AUDIO = ('mp4a', 'opus', 'ec-3', 'ac-3')
 FALLBACK_AUDIO = 'mp4a'  # every device decodes AAC, so it plays when no allowed format is offered
 DEFAULT_AUDIO = 'opus'  # the audio set ISA starts on when no format is preferred
+ORIGINAL_TRACK = '.4'  # how the id of a video's original audio track ends
 # Subtitle formats: YouTube's timedtext fmt value -> (MIME type for the manifest, file extension).
 SUBTITLE_FORMATS = {'vtt': ('text/vtt', 'vtt'), 'ttml': ('application/ttml+xml', 'ttml')}
 TRANSFER_SCHEME = 'urn:mpeg:mpegB:cicp:TransferCharacteristics'
@@ -205,11 +206,23 @@ def _representation(fmt, codecs, extra='', rate=None):
     return out
 
 
+def _marked_original(fmt):
+    """Whether YouTube marks a format's track as the original (en-US.4; an automatic dub is de-DE.10)."""
+    return (fmt.get('audioTrack') or {}).get('id', '').endswith(ORIGINAL_TRACK)
+
+
 def _audio_language(fmt):
     track = fmt.get('audioTrack') or {}
-    track_id = track.get('id', '')
-    lang = track_id.split('.')[0] if track_id else 'und'
-    return lang or 'und', track.get('displayName', ''), bool(track.get('audioIsDefault', not track))
+    return track.get('id', '').split('.')[0] or 'und', track.get('displayName', '')
+
+
+def original_test(audios):
+    """A predicate for the formats of the original track. The default track isn't always it: asked in German, the
+    Android and iOS clients make the automatic German dub the default. So that one only counts when no track is
+    marked as the original. A format without a track is the video's only sound."""
+    if any(_marked_original(fmt) for fmt in audios):
+        return lambda fmt: not fmt.get('audioTrack') or _marked_original(fmt)
+    return lambda fmt: not fmt.get('audioTrack') or bool(fmt['audioTrack'].get('audioIsDefault'))
 
 
 def _group_videos(videos, codec='any'):
@@ -261,10 +274,11 @@ def _video_set(set_id, mime, hdr, group, main, rate=None):
 def _group_audios(audios):
     """One group per language/track + codec: {(lang, name, original, mime, family): [formats]}."""
     groups = {}
+    is_original = original_test(audios)
     for fmt in audios:
         mime, codecs = _mime_codec(fmt)
-        lang, name, default = _audio_language(fmt)
-        groups.setdefault((lang, name, default, mime, codec_family(codecs)), []).append(fmt)
+        lang, name = _audio_language(fmt)
+        groups.setdefault((lang, name, is_original(fmt), mime, codec_family(codecs)), []).append(fmt)
     return groups
 
 
@@ -296,12 +310,12 @@ def _main_audio_test(groups, audio_pref, ui_lang):
 
 
 def _audio_set(set_id, key, group, main):
-    lang, name, default, mime, family = key
+    lang, name, original, mime, family = key
     title = '%s (%s)' % (name, family.upper()) if name else family.upper()
     out = ['    <AdaptationSet id="%d" contentType="audio" mimeType="%s" lang="%s" name=%s%s%s '
            'subsegmentAlignment="true" startWithSAP="1">'
            % (set_id, mime, escape(lang), quoteattr(title),
-              ' default="true"' if main else '', ' original="true"' if default else ''),
+              ' default="true"' if main else '', ' original="true"' if original else ''),
            '      <Label>%s</Label>' % escape(title),
            '      <Role schemeIdUri="urn:mpeg:dash:role:2011" value="%s"/>' % ('main' if main else 'alternate')]
     for fmt in sorted(group, key=lambda f: f.get('bitrate', 0)):
