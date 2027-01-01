@@ -29,6 +29,7 @@ from .. import (
     parser,
     playback,
     related,
+    relatedmix,
     relay,
     router,
     watchlater,
@@ -335,6 +336,8 @@ class TVWindow(xbmcgui.WindowXML):
                        replace=True, entry=entry['id'])
         elif kind == 'all_subscriptions':
             self._push(model.LocalScreen(entry['title'], self._all_feed_rows), replace=True, entry=entry['id'])
+        elif kind == 'related_mix':
+            self._push(model.LocalScreen(entry['title'], self._related_mix_rows), replace=True, entry=entry['id'])
         elif kind == 'favourites':
             self._push(model.LocalScreen(entry['title'], self._favourite_rows), replace=True, entry=entry['id'])
         elif kind == 'browse':
@@ -688,9 +691,17 @@ class TVWindow(xbmcgui.WindowXML):
         are none."""
         shown = localfeed.newest(channel_ids, localfeed.read_unread(channel_ids))[:LOCAL_FEED_TILES]
         router.remember_feed(self.descriptions, shown)
-        tiles = [router.feed_item(video) for video in shown]
+        return self._tile_rows([router.feed_item(video) for video in shown], 30385, 'subscriptions')
+
+    def _related_mix_rows(self):
+        """What's related to the videos watched last (see relatedmix), as one grid."""
+        return self._tile_rows(list(filter(pages.item_filter(), relatedmix.videos(self.pages))), 30915, 'home')
+
+    @staticmethod
+    def _tile_rows(tiles, none, icon):
+        """The tiles, GRID_COLUMNS to a row; the message with the string id `none` when there are none."""
         if not tiles:
-            return [model.Row('', [{'kind': 'action', 'title': kodi.string(30385), 'icon': 'subscriptions',
+            return [model.Row('', [{'kind': 'action', 'title': kodi.string(none), 'icon': icon,
                                     'target': {'type': 'none'}, 'plot': ''}])]
         return [model.Row('', tiles[start:start + model.GRID_COLUMNS], grid=True)
                 for start in range(0, len(tiles), model.GRID_COLUMNS)]

@@ -172,6 +172,11 @@
                     <default>false</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="related_mix" type="boolean" label="30913" help="30914">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
                 <setting id="all_subscriptions" type="boolean" label="30411" help="30412">
                     <level>0</level>
                     <default>false</default>

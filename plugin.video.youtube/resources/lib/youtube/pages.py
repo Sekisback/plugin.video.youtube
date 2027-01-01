@@ -3,7 +3,7 @@
 """Fetching YouTube's pages and the main menu, shared by the plugin's listings and the TV interface."""
 import json
 
-from . import allsubs, auth, icons, kodi, localfeeds, parser
+from . import allsubs, auth, icons, kodi, localfeeds, parser, relatedmix
 from .innertube import InnerTube, InnerTubeError
 
 PAGE_TTL = 600
@@ -135,10 +135,17 @@ def all_subscriptions_entry():
             'target': {'type': 'all_subscriptions'}, 'channel': False}
 
 
+def related_mix_entry():
+    """The main menu's Related videos (see relatedmix), after YouTube's own entries."""
+    return {'id': icons.RELATED_MIX, 'title': kodi.string(30104), 'thumb': '', 'target': {'type': 'related_mix'},
+            'channel': False}
+
+
 def add_on_entries():
-    """The main menu's entries of the add-on's own, after YouTube's: Local subscriptions, All subscriptions while
-    its setting is on, and Favourites."""
-    own = [local_subscriptions_entry()]
+    """The main menu's entries of the add-on's own, after YouTube's: Related videos while its setting is on, Local
+    subscriptions, All subscriptions while its setting is on, and Favourites."""
+    own = [related_mix_entry()] if relatedmix.enabled() else []
+    own.append(local_subscriptions_entry())
     if allsubs.enabled():
         own.append(all_subscriptions_entry())
     return own + [favourites_entry()]

@@ -14,6 +14,8 @@ SUBSCRIBED_CHANNELS = 'subscribed_channels'
 LOCAL_SUBSCRIPTIONS = 'local_subscriptions'
 # The main menu entry for the account's and the local subscriptions' uploads as one feed (see allsubs).
 ALL_SUBSCRIPTIONS = 'all_subscriptions'
+# The main menu entry for what's related to the videos watched last (see relatedmix).
+RELATED_MIX = 'related_mix'
 # A local feed pinned to the main menu: this and the feed's id (see localfeeds).
 LOCAL_FEED = 'local_feed:'
 # The main menu entry for the channels, playlists and videos kept in the add-on (see favourites).
@@ -27,7 +29,8 @@ BY_ID = {'search': 'search.png', 'shorts': 'shorts.png', 'FEwhat_to_watch': 'hom
          YOUR_VIDEOS: 'new_uploads.png',
          'FEmy_youtube': 'playlist.png', 'FEplaylist_aggregation': 'playlist.png', 'FEtrending': 'trending.png',
          'VLWL': 'watch_later.png', 'VLLL': 'likes.png', SUBSCRIBED_CHANNELS: 'channels.png',
-         LOCAL_SUBSCRIPTIONS: 'channels.png', ALL_SUBSCRIPTIONS: 'new_uploads.png', FAVOURITES: 'likes.png'}
+         LOCAL_SUBSCRIPTIONS: 'channels.png', ALL_SUBSCRIPTIONS: 'new_uploads.png', FAVOURITES: 'likes.png',
+         RELATED_MIX: 'trending.png'}
 BY_TYPE = (('WHAT_TO_WATCH', 'home.png'), ('HOME', 'home.png'), ('SUBSCRIPTION', 'new_uploads.png'),
            ('HISTORY', 'history.png'), ('WATCH_LATER', 'watch_later.png'), ('LIKE', 'likes.png'),
            ('LIBRARY', 'playlist.png'), ('PLAYLIST', 'playlist.png'), ('BOOKMARK', 'playlist.png'),

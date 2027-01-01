@@ -1557,3 +1557,15 @@ msgstr ""
 msgctxt "#30912"
 msgid "Music, Movies & TV, Podcasts and Your videos. History, Watch later, Playlists and Liked videos stay."
 msgstr ""
+
+msgctxt "#30913"
+msgid "Show Related videos in the main menu"
+msgstr ""
+
+msgctxt "#30914"
+msgid "Add Related videos to the main menu: what YouTube relates to the last 10 videos in the account's history, mixed into one list. Shorts don't count as a starting point."
+msgstr ""
+
+msgctxt "#30915"
+msgid "No related videos: the account's history has no videos to start from."
+msgstr ""

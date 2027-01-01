@@ -42,6 +42,7 @@ from . import (
     playback,
     qr,
     rating,
+    relatedmix,
     relay,
     sabr,
     seekpreview,
@@ -1226,6 +1227,7 @@ ROUTES = {
     'overlay/related': 'overlay',
     'overlay/chat': 'overlay',
     'related': 'related',
+    'related/watched': 'related_to_watched',
     'play': 'play',
     'clip': 'clip',
     'play_as': 'play_as',
@@ -1427,6 +1429,9 @@ class Plugin(pages.Pages):
         elif target['type'] == 'all_subscriptions':
             url = url_for('subscriptions/all')
             default = 'DefaultFolder.png'
+        elif target['type'] == 'related_mix':
+            url = url_for('related/watched')
+            default = 'DefaultFolder.png'
         elif target['type'] == 'local_feed':
             url = url_for('local/feeds/show', id=target['feed'])
             default = 'DefaultFolder.png'
@@ -1626,6 +1631,13 @@ class Plugin(pages.Pages):
         if token:
             self._add_next_url(url_for('related', v=video_id, ctoken=token, n=self._page_number() + 1))
         self._finish_listing(items)
+
+    def related_to_watched(self):
+        """What's related to the videos watched last, as one list (see relatedmix)."""
+        items = self._render_items(relatedmix.videos(self))
+        if not items:
+            self._notify(kodi.string(30915))
+        self._finish_listing(items or [{'kind': 'folder'}])
 
     def render(self, desc, browse_id=None):
         page = parser.parse_page(self.fetch(desc))

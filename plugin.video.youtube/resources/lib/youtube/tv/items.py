@@ -17,7 +17,7 @@ ICON_BY_ID = {'search': 'search', 'shorts': 'shorts', 'FEwhat_to_watch': 'home',
               'FEsubscriptions': 'subscriptions', 'FElibrary': 'library', 'FEmy_youtube': 'library',
               'FEhistory': 'history', icons.SUBSCRIBED_CHANNELS: 'subscriptions',
               icons.LOCAL_SUBSCRIPTIONS: 'subscriptions', icons.ALL_SUBSCRIPTIONS: 'subscriptions',
-              icons.FAVOURITES: 'library'}
+              icons.FAVOURITES: 'library', icons.RELATED_MIX: 'home'}
 ICON_BY_TYPE = (('WHAT_TO_WATCH', 'home'), ('HOME', 'home'), ('SUBSCRIPTION', 'subscriptions'),
                 ('BOOKMARK', 'library'), ('LIBRARY', 'library'), ('HISTORY', 'history'), ('MUSIC', 'music'),
                 ('BROADCAST', 'podcasts'), ('PODCAST', 'podcasts'), ('GAMING', 'gaming'), ('NEWS', 'news'),
